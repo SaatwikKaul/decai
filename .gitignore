@@ -1,0 +1,8 @@
+.DS_Store
+.venv/
+.pytest_cache/
+.model-cache/
+.model-cache-no-xet/
+.model-cache-small/
+__pycache__/
+*.pyc

@@ -1,0 +1,13 @@
+order_date,region,category,customer_segment,revenue,cost,profit
+2024-07-15,West,Furniture,Consumer,5200,4100,1100
+2024-08-12,West,Furniture,Corporate,5000,3920,1080
+2024-09-18,East,Technology,Consumer,6100,4800,1300
+2024-09-26,Central,Office Supplies,Small Business,4200,3300,900
+2024-10-14,West,Furniture,Consumer,4700,4300,400
+2024-10-21,West,Furniture,Corporate,4600,4250,350
+2024-11-11,East,Technology,Consumer,5900,5000,900
+2024-11-19,Central,Office Supplies,Small Business,4100,3500,600
+2024-12-03,South,Technology,Corporate,3800,3300,500
+2024-12-17,East,Office Supplies,Consumer,3600,3150,450
+2024-12-22,West,Technology,Small Business,3300,3100,200
+2024-12-28,Central,Furniture,Corporate,3400,3250,150
