@@ -2,568 +2,646 @@
 
 ## 1. Purpose
 
-This document defines the initial technical architecture for Decision Intelligence Copilot.
+This document defines the target architecture for the next phase of Decision Intelligence Copilot.
 
-The goal of this architecture is to support a lightweight MVP that prioritizes:
-- natural-language business question intake,
-- grounded tool-based analysis,
-- human-steerable analytical branching,
-- critic and audit behavior,
-- executive-style reporting,
-- rapid local development.
+This is not a new repository.
+It is the same project continuing on a new branch and a new architectural phase.
 
-This is intentionally not a production architecture.
+The earlier foundation phase proved that the project could:
+- run locally,
+- ingest CSVs,
+- generate schema and profile data,
+- use deterministic tabular tools,
+- render evidence and charts,
+- and complete a first analysis walkthrough.
+
+This next phase resets the architectural center.
+The product is no longer organized around staged workflows or graph topology.
+It is organized around:
+- an explicit analysis workspace,
+- specialist-agent ownership,
+- bounded iterative tool use,
+- DuckDB as the primary local query substrate,
+- deterministic tools underneath analytical work,
+- explicit handoffs,
+- selective critique when it materially changes the answer,
+- and on-demand report generation from grounded artifacts.
 
 ---
 
-## 2. Architecture Principles
+## 2. Architectural Principles
 
 ### 2.1 Local-First
-The MVP should run locally with minimal setup and minimal infrastructure.
+The product must run locally with minimal setup and no platform infrastructure.
 
-### 2.2 Thin UI, Strong Core
-The UI should remain simple. Most engineering effort should go into question interpretation, analysis execution, branching, critique, and artifact generation.
+### 2.2 Preserve The Foundation Phase
+Useful work from the earlier phase should be preserved where it still helps:
+- Streamlit shell
+- CSV ingestion and validation
+- schema/profile logic
+- evidence and chart packaging
+- deterministic Pandas helpers
+- hero dataset and hero question
 
-### 2.3 Grounded LLM Usage
-Use the LLM for:
-- question interpretation,
-- plan generation,
-- tool selection or suggestion,
-- explanation and synthesis,
-- branch explanation,
-- critique narrative,
-- final brief writing.
+### 2.3 Workspace-Centered, Not Stage-Centered
+The main state object is an analytical workspace, not a workflow-stage machine.
 
-Do not use the LLM as the primary engine for:
-- loading data,
-- profiling schema,
-- filtering rows,
-- performing aggregations,
-- computing comparisons,
-- generating evidence tables,
-- preparing chart data.
+The workspace exists to preserve:
+- source data identity,
+- working data state,
+- transformations,
+- queries,
+- evidence,
+- findings,
+- critique,
+- handoffs,
+- and report artifacts.
 
-### 2.4 Bounded Tool Execution
-The system should accept broad natural-language questions, but route execution into a bounded set of deterministic tools over the uploaded CSV.
+### 2.4 Broad Specialist Agents
+The MVP agent set should stay small:
+- Router Agent
+- Data Engineering / Transformation Agent
+- Analysis Agent
+- Critic Agent
+- on-demand report generation capability
 
-### 2.5 Simple Orchestration
-The workflow should be staged and inspectable.
-LangGraph is appropriate, but the graph should remain simple and avoid elaborate subgraphs or agent swarms before the happy path works.
+### 2.5 Initial Routing, Then Specialist Ownership
+The router makes the first assignment only.
+After that, the active specialist owns the task until it continues, hands off, or stops.
+The currently active specialist remains the owner across user turns until it explicitly hands off or the task ends.
 
-### 2.6 Controlled Scope
-Avoid overengineering. Build only what is needed to support the MVP workflow for one uploaded CSV and one user session at a time.
+### 2.6 Handoff-Based Movement
+Ownership changes happen through explicit handoffs.
+Handoffs are product-visible artifacts, not hidden runtime details.
+
+### 2.7 Bounded Sequential Execution
+Only one agent is active at a time.
+There is:
+- no parallel execution,
+- no concurrent branches,
+- no fan-out / fan-in,
+- no uncontrolled loops.
+
+### 2.8 Deterministic Execution Backbone
+LLMs decide what to do and synthesize what happened.
+DuckDB, Pandas, and deterministic tools remain the source of truth for actual analytical work.
+
+### 2.9 DuckDB First For Structured Analysis
+DuckDB should be the primary local query substrate.
+Pandas remains a supporting layer for shaping, chart preparation, and evidence packaging.
 
 ---
 
-## 3. High-Level System Overview
+## 3. High-Level System Shape
 
-The MVP consists of a single local application with the following major layers:
+The MVP consists of one local application with these major layers:
 
-1. Streamlit UI layer
-2. Controller and app orchestration layer
-3. Agent orchestration layer
-4. Tool execution layer
-5. Critic and audit layer
-6. Artifact and report layer
-7. Lightweight local session state
+1. Streamlit UI
+2. App controller
+3. Agent runtime
+4. Specialist agents
+5. Analysis workspace
+6. Deterministic tool layer
+7. selective critique and on-demand reporting
 
-At a high level:
+High-level runtime shape:
 
-User -> Streamlit UI -> App Controller -> Agent Workflow -> Deterministic Tools -> Insight Synthesis -> Branch / Critic / Report -> UI Display / Download
+User -> Streamlit UI -> App Controller -> Workspace Initialization -> First Turn To Router -> Current Specialist Owns Later Turns -> Deterministic Tools Over Workspace -> Continue / Handoff / Ask For Confirmation / Reply -> Optional Critique -> On-Demand Report -> UI / Export
+
+This remains one local application, not a distributed system.
 
 ---
 
-## 4. Initial Tech Stack
+## 4. Technology Direction
 
-### Core Application
+### Core Stack
 - Python 3.11+
 - Streamlit
+- DuckDB
 - Pandas
-- LangGraph or similarly lightweight staged orchestration
-- LangChain-compatible model wrappers if needed
-
-### Data and Analysis
-- Pandas
-- NumPy if needed
-- matplotlib and/or plotly if lightweight visualization is needed
-
-### Validation and Serialization
-- Pydantic for typed state and internal models
+- Pydantic
+- LangChain-style agent patterns
+- lightweight handoff/runtime support where useful
+- thin model adapter boundary
 
 ### Persistence
-- Streamlit session state
-- local JSON or local file export if needed
-- SQLite only if lightweight session persistence becomes necessary
+- Streamlit session state first
+- local files for exports
+- lightweight local snapshots only if clearly needed later
 
-### Artifact Output
-- Markdown
-- HTML export
+No Postgres, Redis, queues, connector platforms, or enterprise deployment layers are required.
 
 ---
 
-## 5. System Components
+## 5. System Layers
 
 ## 5.1 UI Layer
 
 ### Responsibility
-The UI is responsible for:
-- file upload,
-- natural-language question intake,
-- displaying schema and profile summaries,
-- displaying workflow status,
-- presenting analytical branches,
-- collecting user selections,
-- rendering tables, charts, insights, critic findings, and final brief content,
-- allowing artifact download.
+The UI should expose the current analytical task clearly without becoming a workflow-debug console.
 
-### Initial Technology
-- Streamlit
+It should support:
+- CSV upload
+- persistent chat history
+- per-turn chat input
+- conversational specialist responses
+- schema/profile display
+- current active owner
+- handoff display
+- evidence tables
+- charts
+- critique output when relevant
+- on-demand report output
+- local export
 
-### UI Design Goals
-The UI should remain simple in v1 and include:
-- dataset upload area,
-- question input area,
-- schema and profile summary panel,
-- workflow progress panel,
-- tables and charts area,
-- branch selection panel,
-- critic findings panel,
-- final brief panel,
-- artifact download button.
+### Design Principle
+The UI should show enough workspace and ownership information for a user to trust what happened.
 
-### UI Non-Goals
-The UI should not initially include:
-- authentication,
-- collaboration,
-- advanced routing,
-- production-grade styling systems,
-- multi-page complexity unless clearly needed.
+Likely modules:
+- `app.py`
+- `src/app/`
 
 ---
 
-## 5.2 Controller and App Orchestration Layer
+## 5.2 App Controller Layer
 
 ### Responsibility
-This layer coordinates interaction between the UI and the workflow.
+The controller coordinates:
+- input capture,
+- persistent chat history,
+- session state lifecycle,
+- workspace persistence across reruns,
+- per-turn runtime invocation,
+- export actions,
+- and user confirmations when required.
 
-It should:
-- receive user inputs,
-- initialize and update session state,
-- invoke the workflow,
-- handle pauses for branch decisions,
-- resume execution once input is provided,
-- prepare outputs for the UI,
-- manage local artifact export.
+### Design Principle
+The controller stays thin.
+It should not contain analytical logic or specialist decision logic.
 
-### Notes
-This layer should remain thin and should not contain heavy analysis logic.
-
-Possible module:
+Likely module:
 - `src/app/controller.py`
 
 ---
 
-## 5.3 Agent Orchestration Layer
+## 5.3 Agent Runtime Layer
 
 ### Responsibility
-This layer manages the staged analytics workflow.
+The runtime provides:
+- one active agent at a time,
+- one bounded runtime turn per user message,
+- bounded tool-call execution,
+- explicit handoff handling,
+- active-owner persistence across turns,
+- runtime logs,
+- and clean stop conditions.
+
+### Design Principle
+The runtime should be lightweight.
+The design center is agent/tool/handoff behavior over the workspace, not graph topology.
+
+The runtime should align with a LangGraph Swarm-style handoff model:
+- the current active specialist remains active across user turns,
+- ownership changes happen through explicit handoff tools,
+- and persisted runtime state or a checkpointer preserves multi-turn continuity.
+
+The runtime should not treat each user message as a fresh one-shot analytical run.
+It should treat each message as the next bounded turn in the same workspace conversation.
+
+The runtime may use LangChain or lightweight LangGraph-style support where useful, but the MVP should not become a graph-engineering project.
+
+Likely modules:
+- `src/swarm/`
+- `src/prompts/`
+
+---
+
+## 5.4 Agent Layer
+
+The agent set should remain broad and small.
+
+## 5.4.1 Router Agent
+
+### Responsibility
+- inspect the initial user request in dataset context,
+- choose the first owning specialist,
+- and hand off ownership.
+
+### Notes
+The router is not the continuous controller.
+It is the initial assignment point and an optional re-coordination point if another agent explicitly hands work back.
+
+## 5.4.2 Data Engineering / Transformation Agent
+
+### Responsibility
+- understand schema and profile,
+- validate data readiness,
+- decide whether transformations are needed,
+- apply bounded transformations to the working dataset,
+- and pass relevant context forward.
+
+### Typical Work
+- inspect schema
+- inspect dataset profile
+- identify likely time fields
+- identify likely metrics and dimensions
+- rename columns
+- cast types
+- fill or drop nulls
+- create derived columns
+- filter rows when justified
+- create or update working tables
+
+### Ownership Rule
+If the task is now analytical interpretation rather than transformation, this agent should hand off directly to the Analysis Agent.
+
+If the user requests a destructive or material working-dataset change, this agent should ask for conversational confirmation before applying it.
+
+## 5.4.3 Analysis Agent
+
+### Responsibility
+- operate over the current working dataset,
+- choose analytical tools,
+- run DuckDB queries,
+- generate evidence artifacts,
+- synthesize grounded findings,
+- generate a report when explicitly requested,
+- decide whether to continue, hand off, or stop.
+
+### Typical Work
+- inspect workspace schema/profile context
+- run DuckDB SQL
+- preview rows
+- group and aggregate
+- summarize numeric distributions
+- summarize grouping breakdowns
+- prepare chart payloads
+- package evidence
+- summarize findings from structured outputs
+
+## 5.4.4 Critic Agent
+
+### Responsibility
+- perform bounded late-stage review when it materially changes the answer,
+- challenge weak conclusions,
+- call out evidence gaps,
+- qualify confidence,
+- and request reconsideration when necessary.
+
+### Constraint
+The critic is planned, but not yet a central live step in the current runtime.
+When introduced, it should enter selectively, stay bounded, and never create endless internal debate.
+
+## 5.4.5 Final Synthesis Step
+
+### Responsibility
+Final synthesis turns structured workspace artifacts into a decision-ready brief when the user explicitly asks for one.
 
 It should:
-- manage workflow state,
-- interpret the user question relative to the dataset,
-- plan the next analysis steps,
-- decide which deterministic tools to invoke,
-- capture structured outputs from each stage,
-- determine when to pause for a human decision,
-- route to critique and reporting.
+- consume findings, evidence, handoffs, and critique,
+- use the LLM for synthesis and writing where appropriate,
+- produce markdown and/or HTML for display and export.
 
-### Initial Technology
-- LangGraph, used simply
-
-### Initial Workflow Stages
-The first version should include the following conceptual stages:
-1. input intake
-2. dataset load and schema profile
-3. question interpretation
-4. analysis planning and tool planning
-5. bounded tool execution
-6. insight synthesis
-7. analytical branch generation
-8. human decision wait state
-9. targeted follow-up execution
-10. critic pass
-11. report generation
-12. final packaging
-
-### Design Principle
-The workflow should be graph-based or staged, but simple.
-Allow at most a small bounded loop between analysis and branching if needed.
-Do not build open-ended autonomous loops, advanced subgraphs, or multi-agent complexity before the hero flow works.
+### Note
+In the current implementation direction, report generation is an on-demand tool inside the Analysis Agent rather than a separate always-running report agent.
 
 ---
 
-## 5.4 Tool Execution Layer
+## 5.5 Analysis Workspace
+
+The workspace is the central state object of the product.
+It preserves analytical context across turns and across ownership changes.
+
+### Workspace Sections
+
+#### Dataset Identity
+- source dataset path or identity
+- source dataset metadata
+- uploaded file name
+
+#### Conversation
+- chat history
+- latest user turn
+- latest assistant turn
+
+#### Source Dataset
+- immutable raw uploaded dataset
+
+#### Working Dataset
+- current working table or dataset version
+- working dataset metadata
+- current active table name or version identifier
+
+#### Schema And Profile
+- schema summary
+- dataset profile
+- discovered dimensions
+- discovered metrics
+- discovered time fields
+- data quality issues
+
+#### Transformations
+- transformation history
+- transformation rationale
+- transformation agent ownership records
+- destructive-operation confirmation state when relevant
+
+#### Query And Tool Trace
+- executed SQL queries
+- tool traces
+- tool results metadata
+
+#### Analytical Artifacts
+- evidence tables
+- chart artifacts
+- findings
+- open questions when relevant
+
+#### Coordination Artifacts
+- active agent
+- handoff history
+- handoff payloads
+- runtime log
+- turn count
+- pending confirmation state when relevant
+
+#### Review And Reporting
+- critique notes
+- confidence notes
+- report draft
+- final brief artifact references
+
+### Why Explicit Workspace State Is Required
+Light conversational memory alone is not enough for this product.
+
+The workspace is required because:
+- agents must collaborate over real data artifacts,
+- transformations must be traceable,
+- evidence must persist across turns,
+- handoffs must carry inspectable context,
+- and the UI must display structured outputs, not just chat text.
+
+### Summarized Workspace View
+The full workspace should exist in structured state, but agents should generally consume a bounded summarized view of the relevant workspace state for the current turn.
+
+That summarized view should emphasize:
+- current owner
+- source and working dataset identity
+- schema/profile highlights
+- recent transformations
+- recent SQL or tool traces
+- current findings
+- outstanding questions
+- recent handoffs
+
+Do not dump the full raw workspace into every prompt.
+
+---
+
+## 5.6 Deterministic Tool Layer
 
 ### Responsibility
-This layer handles deterministic computation and low-level data operations over the uploaded CSV.
+The tool layer is the execution backbone of the product.
 
-Examples:
-- load CSV
+It should own:
+- CSV loading
+- schema/profile generation
+- dataset inspection
+- transformation operations
+- DuckDB query execution
+- comparison logic
+- ranking logic
+- chart preparation
+- evidence packaging
+- report artifact assembly helpers
+
+### Tool Granularity
+Prefer small composable tools, for example:
 - inspect schema
-- detect numeric, categorical, and date-like columns
-- count missing values
+- inspect dataset profile
+- identify likely time column
+- identify likely metrics
+- identify likely dimensions
+- run DuckDB SQL query
 - filter rows
-- group and aggregate metrics
-- compare time periods
-- compare segments
-- rank top changes or contributors
-- prepare chart data
-- package evidence for downstream synthesis
+- rename column
+- cast column type
+- fill or drop nulls
+- create derived column
+- preview rows
+- group and aggregate
+- summarize numeric distributions
+- summarize grouping breakdowns
+- prepare chart payload
+- package evidence artifact
+- summarize workspace findings
+- build final report artifact
 
-### Design Principle
-The LLM should decide or suggest what to analyze.
-The tools should perform the actual analysis in deterministic Python and Pandas where possible.
-
-### Early Tool Set
-The MVP tool set should stay small and inspectable, such as:
-- `load_dataset`
-- `profile_schema`
-- `filter_dataframe`
-- `group_and_aggregate`
-- `compare_segments`
-- `compare_periods`
-- `rank_contributors`
-- `prepare_chart_data`
-- `package_evidence`
-
-Possible modules:
-- `src/tools/data_loader.py`
-- `src/tools/profiling.py`
-- `src/tools/dataframe_ops.py`
-- `src/tools/chart_prep.py`
-- `src/tools/evidence.py`
+Avoid oversized tools such as:
+- run entire analysis workflow
+- diagnose everything in one tool
+- one-click opaque transformation pipeline
 
 ---
 
-## 5.5 Critic and Audit Layer
+## 5.7 DuckDB And Pandas Responsibilities
 
-### Responsibility
-This layer evaluates findings before final recommendations are presented.
+### DuckDB
+DuckDB is the primary local query substrate.
 
-Examples of checks:
-- weak evidence for a claim
-- small subgroup sizes
-- high missingness in an important slice
-- mismatch between the user question and the chosen metric
-- possible seasonality or time-comparison issues
-- outlier-driven conclusions
-- mix-shift effects that weaken a simple narrative
+Use DuckDB for:
+- SQL-style querying
+- working-table creation
+- filtered and aggregated analysis
+- structured local transformations where SQL is the clearest representation
 
-### Design Principle
-The critic is not just another summary generator.
-It should challenge the strength of the interpretation and make confidence-limiting factors explicit.
+### Pandas
+Pandas remains useful as support infrastructure.
 
-Possible module:
-- `src/agents/critic.py`
+Use Pandas for:
+- schema/profile helpers where convenient
+- dataframe shaping
+- chart preparation
+- evidence packaging
+- auxiliary transformations when SQL is not the clearest path
 
----
-
-## 5.6 Artifact and Report Layer
-
-### Responsibility
-This layer converts workflow outputs into a structured final deliverable.
-
-Artifacts should include:
-- user question
-- dataset and schema context
-- analysis objective and path
-- key tables and charts
-- selected branch decisions
-- findings and evidence highlights
-- critic findings
-- confidence and caveats
-- final recommendation
-- suggested next actions
-
-### Output Formats
-- Markdown
-- HTML
-
-Possible module:
-- `src/artifacts/report_builder.py`
+The architecture should no longer be documented as Pandas-only.
 
 ---
 
-## 5.7 Lightweight Local Session State
+## 6. Source Dataset And Transformation Model
 
-### Responsibility
-Session state is optional in the earliest iteration, but the workflow needs enough local state to support multi-step interaction.
+### 6.1 Immutable Source Dataset
+The uploaded CSV is the source dataset.
+It should remain immutable by default.
 
-If used, it should support:
-- current dataset context,
-- current question,
-- executed workflow outputs,
-- pending branch decisions,
-- saved artifacts,
-- minimal run metadata.
+Agents should not overwrite the original CSV during normal operation.
 
-### Recommended MVP Approach
-Start with:
-- Streamlit session state,
-- local files for artifact export.
+### 6.2 Working Dataset Versions
+Transformations should apply to a working dataset representation in the workspace.
 
-Only introduce JSON snapshots or SQLite if persistence becomes necessary for the UX or testing workflow.
+The system should maintain:
+- the current active working dataset or table,
+- a version or identity for that working state,
+- and a transformation history.
 
-Possible modules:
-- `src/storage/session_store.py`
-- `src/storage/file_store.py`
+### 6.3 Transformation Log
+Whenever the working dataset changes, the system should record:
+- what changed,
+- why,
+- which agent made the change,
+- and what dataset version resulted.
 
----
+### 6.4 Destructive Transformations
+Potentially destructive operations such as:
+- dropping rows,
+- dropping columns,
+- overwriting values,
+- irreversible type coercions,
+- or heavy filtering
 
-## 6. Initial Agent Model
+should be treated as guarded operations.
 
-The MVP does not need a large number of agents.
-Start with a small, clear set of roles.
+The architecture should assume that the system may ask the user for confirmation before applying them.
+This is a design requirement even if not fully implemented in the first milestone.
 
-### 6.1 Interpreter / Planner Agent
-Responsibility:
-- interpret the user question,
-- connect the question to the dataset profile,
-- define the analysis objective,
-- propose a scoped analysis and tool plan.
+### 6.5 Destructive-Operation Policy
 
-Inputs:
-- dataset profile,
-- schema summary,
-- user question.
-
-Outputs:
-- interpreted question,
-- analysis objective,
-- proposed plan,
-- proposed tool path,
-- possible branch candidates.
-
-### 6.2 Analysis Orchestration Agent
-Responsibility:
-- decide which bounded tools to invoke,
-- execute or coordinate the analysis path,
-- synthesize grounded findings from tool outputs.
-
-Inputs:
-- dataset profile,
-- analysis plan,
-- selected branch option if present,
-- tool outputs.
-
-Outputs:
-- executed tool sequence,
-- structured findings,
-- evidence tables,
-- chart-ready outputs,
-- candidate conclusion.
-
-### 6.3 Branch Agent
-Responsibility:
-- identify meaningful next analytical cuts,
-- present options, trade-offs, and a recommended default,
-- trigger human selection when needed.
-
-Inputs:
-- dataset profile,
-- question interpretation,
-- current findings,
-- current analysis path.
-
-Outputs:
-- branch question,
-- options,
-- trade-offs,
-- recommendation,
-- selected branch record.
-
-### 6.4 Critic Agent
-Responsibility:
-- evaluate findings for weak assumptions, missing context, or fragile conclusions,
-- challenge confidence where appropriate.
-
-Inputs:
-- dataset profile,
-- analysis plan,
-- selected branches,
-- analysis outputs,
-- candidate conclusion.
-
-Outputs:
-- risk flags,
-- caveats,
-- confidence commentary.
-
-### 6.5 Report Agent
-Responsibility:
-- assemble the final narrative into an executive-style brief.
-
-Inputs:
-- all prior workflow outputs.
-
-Outputs:
-- final brief sections,
-- recommendation,
-- next-step suggestions.
+| Policy | Examples | Default Behavior |
+| --- | --- | --- |
+| Safe by default | rename column, add derived column, non-lossy normalization or standardization, reversible metadata-like cleanup where appropriate | may apply directly and record the change in transformation history |
+| Require confirmation | drop rows, drop columns, overwrite values, irreversible type coercions, heavy filtering that materially changes the working dataset | require explicit confirmation before applying |
 
 ---
 
-## 7. Workflow State Model
+## 7. Handoff Behavior
 
-The application needs a strongly defined workflow state so that each stage can read and write predictable fields.
+### 7.1 Ownership Model
+The currently active specialist owns the task.
 
-Initial shared state should include the following:
+The active specialist may:
+- continue its own bounded work,
+- hand off directly to another specialist if the next owner is clear,
+- or stop when the task is sufficiently complete.
 
-### Session / Input
-- `session_id`
-- `uploaded_file_name`
-- `user_question`
+That ownership persists across user turns until an explicit handoff or task completion occurs.
 
-### Data Context
-- `dataset_path`
-- `dataset_loaded`
-- `schema_summary`
-- `dataset_profile`
-- `data_quality_issues`
+### 7.2 Handoff Record
+Every handoff should preserve structured information such as:
+- `from_agent`
+- `to_agent`
+- `reason`
+- payload or passed context
+- evidence references where relevant
+- timestamp or turn index if useful
 
-### Interpretation / Planning
-- `question_interpretation`
-- `analysis_objective`
-- `analysis_plan`
-- `tool_plan`
+### 7.3 Handoff Principle
+Handoffs must be meaningful.
+They should reflect a real ownership change, not theatrical orchestration.
 
-### Execution
-- `executed_tools`
-- `tool_outputs`
-- `evidence_tables`
-- `chart_outputs`
-- `insight_summaries`
-- `candidate_conclusion`
-
-### Branching
-- `decision_required`
-- `branch_question`
-- `branch_options`
-- `branch_selected`
-- `branch_rationale`
-
-### Critic
-- `critic_findings`
-- `risk_flags`
-- `confidence_notes`
-
-### Artifact
-- `final_brief_markdown`
-- `final_brief_html`
-- `download_paths`
-
-### Execution Metadata
-- `current_step`
-- `status`
-- `errors`
-
-This state should be implemented as a typed model where possible.
+The runtime should not simulate ownership changes through router micromanagement when a direct specialist-to-specialist handoff is the clearer model.
 
 ---
 
-## 8. Data Flow
+## 8. Multi-Turn Runtime Model
 
-## 8.1 End-to-End Flow
+Each user message should trigger one bounded runtime turn.
 
-1. User uploads a CSV and enters a natural-language question.
-2. UI sends input to the controller.
-3. Controller initializes workflow state.
-4. Workflow loads the dataset and builds a schema and profile summary.
-5. Interpreter / Planner Agent turns the question into an analysis objective and tool plan.
-6. Analysis Orchestration Agent runs bounded tool calls over the dataset.
-7. System synthesizes grounded findings, tables, and chart outputs.
-8. Branch Agent decides whether a meaningful next analytical direction should be presented.
-9. If yes, workflow pauses and UI displays branch options.
-10. User selects an option.
-11. Workflow resumes and runs targeted follow-up analysis.
-12. Critic Agent reviews the interpretation.
-13. Report Agent builds the final brief.
-14. UI displays outputs and allows download.
+The intended turn model is:
+1. user uploads a dataset once
+2. workspace initializes once
+3. first user turn goes to the Router Agent
+4. the router assigns the first specialist
+5. later user turns go directly to the current active specialist by default
+6. the active specialist may use tools, update the workspace, reply conversationally, hand off, or stop
+7. the UI continues to display both the chat transcript and structured workspace artifacts
 
----
+The runtime should not attempt to force every turn into task completion, critique, or report generation.
 
-## 9. Tool and Branch Design
+## 9. Guarded Transformation Flow
 
-### 9.1 Tool Design Principles
-Tools should be:
-- deterministic,
-- inspectable,
-- small in scope,
-- easy to test,
-- based on Pandas rather than opaque agent magic.
+Material working-dataset changes should use a conversational approval flow.
 
-Do not allow arbitrary code execution or unconstrained tool generation in the MVP.
+The intended behavior is:
+1. the responsible specialist identifies a destructive or material transformation
+2. the system stores a pending confirmation object in the workspace
+3. the user approves or denies the action in a later conversational turn
+4. only then is the working dataset updated
 
-### 9.2 Branch Design Principles
-Branches are a key differentiator of the product.
-
-They should be used when:
-- multiple next cuts are meaningfully plausible,
-- the choice affects how the story is interpreted,
-- the user should steer the investigation rather than passively accept one path.
-
-Examples:
-- region first vs category first vs customer segment first
-- quarter-over-quarter vs year-over-year comparison emphasis
-- absolute metric change vs rate or margin quality emphasis
-
-Not every data-cleaning decision needs to be a user-facing branch in the MVP.
+This keeps the source dataset immutable and makes material working-table changes inspectable.
 
 ---
 
-## 10. File and Module Structure
+## 10. Runtime Flow
 
-Recommended initial file structure:
+The intended runtime flow is:
 
-```text
-project-root/
-├─ app.py
-├─ README.md
-├─ PRD.md
-├─ ARCHITECTURE.md
-├─ AGENTS.md
-├─ PLAN.md
-├─ IMPLEMENT.md
-├─ TESTS.md
-├─ LESSONS.md
-├─ requirements.txt
-├─ data/
-├─ src/
-│  ├─ app/
-│  │  └─ controller.py
-│  ├─ agents/
-│  │  ├─ interpreter_planner.py
-│  │  ├─ analysis_orchestrator.py
-│  │  ├─ brancher.py
-│  │  ├─ critic.py
-│  │  └─ reporter.py
-│  ├─ workflow/
-│  │  ├─ graph.py
-│  │  ├─ state.py
-│  │  └─ nodes.py
-│  ├─ tools/
-│  │  ├─ data_loader.py
-│  │  ├─ profiling.py
-│  │  ├─ dataframe_ops.py
-│  │  ├─ chart_prep.py
-│  │  └─ evidence.py
-│  ├─ artifacts/
-│  │  └─ report_builder.py
-│  └─ storage/
-│     ├─ file_store.py
-│     └─ session_store.py
-└─ tests/
-```
+1. user uploads a CSV
+2. the app initializes the workspace from the immutable source dataset
+3. schema and profile context are established
+4. the first user message goes to the Router Agent
+5. the Router Agent chooses the first specialist
+6. the current specialist remains the owner across later user turns until explicit handoff or task completion
+7. each user message triggers one bounded runtime turn
+8. tool outputs update the workspace
+9. the active specialist replies conversationally and decides whether to continue, hand off, or stop
+10. critique may appear selectively when it materially changes the answer
+11. report generation occurs only when the user explicitly requests it
 
-This structure is a guide, not a mandate.
-Do not introduce extra folders or abstractions unless they are needed for the current milestone.
+This is sequential and bounded.
+It is not a parallel workflow engine.
+
+---
+
+## 11. Boundedness
+
+The runtime should enforce explicit limits such as:
+- max reasoning turns
+- max tool calls
+- stop when enough evidence exists for a supported answer
+- fail clearly on unsupported requests
+- bounded critic behavior
+
+The architecture should not support open-ended loops.
+
+For critique specifically:
+- the critic is planned as a selective late-stage capability,
+- it may qualify the answer directly, or
+- issue one bounded reconsideration request with specific concerns,
+- after which the system must either finalize or fail clearly.
+
+---
+
+## 12. Non-Goals
+
+The architecture does not need to support:
+- warehouse or database connector sprawl
+- sandboxed arbitrary code execution
+- RAG or knowledge-base layers
+- enterprise deployment infrastructure
+- platform-scale skill systems
+- Docker requirements
+- cloud services
+- parallel execution
+- open-ended autonomous swarm behavior
+- DB-GPT platform breadth
+
+If a proposed architectural change assumes those things, it is outside MVP scope.
+
+---
+
+## 13. Summary
+
+Decision Intelligence Copilot is now a local-first, bounded, chat-first analytical workspace for tabular data.
+
+The architectural center is:
+- explicit workspace state,
+- persistent conversation over that workspace,
+- specialist ownership,
+- DuckDB-backed querying,
+- deterministic tools,
+- explicit handoffs,
+- selective critique when it matters,
+- and on-demand report generation from grounded artifacts.
+
+That is the source of truth for this phase.

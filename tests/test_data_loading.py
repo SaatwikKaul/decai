@@ -7,6 +7,7 @@ import pytest
 from src.app.controller import AppController
 from src.tools.data_loader import DataLoadingError, EmptyDatasetError, MalformedCSVError, load_csv_bytes
 from src.tools.profiling import profile_dataframe
+from tests.fakes import FakeJSONAdapter, FakeToolCallingChatModel
 
 
 @dataclass
@@ -66,21 +67,32 @@ def test_profile_dataframe_returns_expected_schema_and_profile() -> None:
 
 def test_controller_preserves_uploaded_file_and_question_across_reload() -> None:
     session_state: dict[str, object] = {}
-    controller = AppController(session_state)
+    controller = AppController(
+        session_state,
+        chat_model=FakeToolCallingChatModel(),
+        llm_adapter=FakeJSONAdapter(),
+    )
 
     controller.sync_inputs(
         FakeUploadedFile(
             name="demo.csv",
             content=b"region,revenue\nAPAC,100\nEMEA,95\n",
         ),
-        "Why did profit decline?",
+        "Summarize the dataset.",
     )
     controller.ensure_dataset_profile()
 
-    reloaded_controller = AppController(session_state)
+    reloaded_controller = AppController(
+        session_state,
+        chat_model=FakeToolCallingChatModel(),
+        llm_adapter=FakeJSONAdapter(),
+    )
     reloaded_state = reloaded_controller.get_state()
 
     assert reloaded_state.input.uploaded_file_name == "demo.csv"
-    assert reloaded_state.input.user_question == "Why did profit decline?"
+    assert reloaded_state.input.user_question == "Summarize the dataset."
     assert reloaded_state.data_context.dataset_loaded is True
     assert reloaded_state.data_context.load_error is None
+    assert reloaded_state.data_context.duckdb_ready is True
+    assert reloaded_state.data_context.source_table_name is not None
+    assert reloaded_state.data_context.working_table_name is not None

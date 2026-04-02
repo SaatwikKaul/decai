@@ -2,400 +2,518 @@
 
 ## Purpose
 
-This plan sequences the MVP implementation of Decision Intelligence Copilot into small, testable milestones. It follows `PRD.md`, `ARCHITECTURE.md`, and `AGENTS.md` and keeps the project local-first, lightweight, grounded, and demo-oriented.
+This plan defines the next implementation phase for Decision Intelligence Copilot after the architecture reset.
+
+The earlier phase is treated as a completed foundation phase.
+It proved:
+- local-first execution
+- Streamlit shell
+- CSV upload
+- schema/profile generation
+- deterministic tabular tools
+- evidence and chart generation
+- a hero analysis flow
+
+This next phase evolves that foundation into:
+- a persistent chat-first workspace runtime,
+- specialist-agent ownership,
+- DuckDB-backed analysis,
+- bounded iterative tool use,
+- explicit handoffs,
+- selective critique when relevant,
+- and on-demand report generation.
+
+---
+
+## Foundation To Preserve
+
+The following are preserved unless a milestone proves they must change:
+- CSV ingestion and validation
+- schema/profile generation
+- deterministic tool modules
+- evidence packaging and chart prep helpers
+- local Streamlit app shell
+- hero dataset and hero question
+- thin model adapter boundary
+
+Rule:
+- preserve the foundation where useful, but stop preserving stale architectural layers that no longer match the new design.
+
+---
+
+## New Architectural Direction
+
+This phase is centered on:
+- Router Agent for initial assignment only
+- Data Engineering / Transformation Agent
+- Analysis Agent
+- Critic Agent
+- on-demand report generation inside the Analysis Agent for now
+- explicit analysis workspace state
+- DuckDB as the primary query substrate
+- deterministic tools underneath all agent work
+- explicit handoffs
+- active specialist persistence across user turns
+- persistent chat history
+- one bounded runtime turn per user message
+- conversational approval for guarded transformations
+- bounded sequential execution
+
+This phase is not centered on:
+- rigid workflow stages
+- giant pre-baked workflow tools
+- manual graph topology
+- parallelism
+- platform breadth
+
+---
 
 ## MVP Boundaries
 
-- Build for one strong end-to-end demo, then broaden carefully.
-- Support one uploaded CSV at a time.
-- Keep the UI in Streamlit and keep it simple.
-- Keep execution local and in-process with Python, Pandas, and lightweight workflow orchestration.
-- Accept natural-language business questions at the input layer.
-- Route execution into bounded deterministic tools for loading, profiling, filtering, aggregation, comparison, chart preparation, and evidence packaging.
-- Use the LLM for interpretation, planning, branch suggestion, insight synthesis, critique, and final brief writing.
-- Default to in-memory session state and local file exports.
-- Defer SQLite unless Streamlit session behavior makes minimal local persistence necessary.
-- Do not add auth, Docker requirements, cloud deployment, Postgres, Redis, queues, vector databases, multi-user architecture, warehouse connectors, or semantic-layer platform behavior.
+- one uploaded CSV at a time
+- one local user session
+- local-first execution
+- Streamlit UI
+- DuckDB-backed local analysis
+- Pandas as supporting infrastructure
+- bounded specialist-agent runtime
+- explicit workspace state
+- explicit handoffs
+- selective critique when relevant
+- on-demand report generation
+
+Still out of scope:
+- connector sprawl
+- cloud deployment
+- warehouse integrations
+- sandboxed arbitrary code execution
+- RAG
+- auth
+- Docker requirement
+- enterprise infrastructure
+- parallel execution
+- open-ended autonomy
+
+---
 
 ## Planning Principles
 
-- Broader natural-language intake is allowed, but execution must stay bounded and inspectable.
-- One polished hero demo path should drive the early design.
-- The app should remain runnable after every milestone.
-- Do not promise arbitrary autonomous data science.
-- If a question exceeds current tool support, fail clearly instead of faking confidence.
-- Avoid overdesigning the workflow before the first real flow works.
+- preserve useful foundations from the earlier phase
+- center the architecture on the workspace, not stage state
+- prefer small composable tools over oversized workflow tools
+- let active specialists decide the next tool call
+- keep handoffs explicit
+- keep execution sequential and bounded
+- keep the app runnable after every milestone
+- preserve the hero walkthrough as the main benchmark
+
+---
 
 ## Hero Demo Target
 
-The MVP should optimize for one excellent walkthrough built around a retail or business performance dataset.
-
-Canonical hero question:
+The canonical walkthrough remains:
 
 > “Why did profit decline last quarter, what are the main drivers, and where should we investigate first?”
 
-The intended walkthrough should show:
+The new target behavior is:
+1. user uploads a CSV
+2. workspace is initialized from the immutable source dataset
+3. the first user turn goes to the router
+4. the router assigns the first specialist
+5. the active specialist remains the owner across turns until explicit handoff or task completion
+6. each user message triggers one bounded runtime turn
+7. active specialist uses bounded tools over the workspace and responds conversationally
+8. evidence artifacts accumulate in the workspace
+9. guarded transformations require conversational approval
+10. critique appears only when it materially improves the answer
+11. report generation happens only when requested
 
-1. CSV upload
-2. schema and dataset profiling
-3. natural-language question interpretation
-4. bounded tool-based exploration
-5. grounded tables and charts
-6. a meaningful analytical branch or next-cut suggestion
-7. user branch selection
-8. follow-up analysis on the selected path
-9. critic and audit findings
-10. final executive-style brief
-
-This hero path should guide the early milestones. Broader flexibility is secondary until the walkthrough is strong.
+---
 
 ## Milestone Rules
 
-- Each milestone should leave the app runnable.
-- Validation happens at the end of every milestone before moving forward.
-- Do not pull future-milestone work forward unless it is required to keep the current milestone functional.
-- Keep the workflow simple enough to inspect in a demo.
-- If implementation diverges from this file, update the file intentionally rather than letting it drift.
+- each milestone must leave the app runnable
+- each milestone must preserve the deterministic evidence foundation unless the milestone explicitly changes it
+- do not implement future infrastructure early
+- validation is required at the end of each milestone
+- if runtime structure becomes more complex than the analytical behavior it supports, the design is drifting
 
-## Milestone 1: Scaffold the App and Workflow Shell
+---
 
-### Objective
-
-Create the smallest runnable foundation for a local Streamlit app with typed state and a simple staged workflow that can later map cleanly to LangGraph.
-
-### Scope
-
-- project structure for UI, controller, workflow, tools, agents, and artifacts
-- shared typed workflow state
-- Streamlit shell for file input, question input, workflow status, and output placeholders
-- thin controller between UI and workflow
-- lightweight staged workflow with placeholder behavior
-
-### Concrete Implementation Tasks
-
-- Create the initial project layout aligned to `ARCHITECTURE.md`.
-- Add a Streamlit entrypoint and a thin controller module.
-- Define typed state models for session input, data context, planning, execution, branching, critic, and artifact output.
-- Implement the lightest staged workflow runner that preserves the intended step boundaries:
-  - input intake
-  - dataset profiling
-  - question interpretation
-  - analysis planning
-  - analysis execution
-  - branch generation
-  - human decision wait state
-  - follow-up execution
-  - critic pass
-  - brief generation
-  - final packaging
-- Use LangGraph only in a thin, low-abstraction way if it helps immediately.
-- Add workflow status and error rendering in the UI.
-- Use Streamlit session state to preserve uploaded file, question, and current outputs during reruns.
-
-### Acceptance Criteria
-
-- The app starts locally and renders the basic workflow UI.
-- A user can upload a file and enter a question without the app crashing.
-- Submitting inputs runs through the placeholder workflow and displays step status in order.
-- The codebase has a clear module structure and does not overinvest in orchestration abstraction at this stage.
-
-### Validation / Check Steps
-
-- Run import smoke checks for the new modules.
-- Run a compile check such as `python -m compileall .`.
-- Start the UI with `streamlit run app.py` and verify the shell flow manually.
-- Confirm that Streamlit reruns do not wipe the current in-session inputs and placeholder outputs.
-
-## Milestone 2: Implement CSV Upload, Schema Profiling, and NL Question Intake
+## Milestone 0: Architecture Reset And Foundation Mapping
 
 ### Objective
-
-Make the app genuinely useful at the input layer by supporting one CSV, a structured dataset profile, and natural-language business questions.
+Establish the new source-of-truth architecture and map what the earlier phase still contributes.
 
 ### Scope
-
-- real CSV loading and validation
-- schema detection and profile generation
-- natural-language question intake
-- question and dataset context preserved in workflow state
-- simple UI display for profile outputs
+- doc rewrite
+- preserved-foundation mapping
+- stale-worldview cleanup plan
 
 ### Concrete Implementation Tasks
-
-- Implement CSV loading and tabular validation with clear failure messages.
-- Generate a dataset and schema profile including:
-  - row count
-  - column names
-  - inferred types
-  - missingness summary
-  - likely time, numeric, and categorical columns
-  - obvious data-quality issues
-- Render the profile and schema summary in the UI.
-- Preserve the user’s natural-language question in workflow state and UI.
-- Add clear failure behavior for:
-  - unreadable files
-  - empty files
-  - malformed CSVs
-  - clearly unsupported inputs
+- rewrite the core markdown files
+- mark preserved foundations vs obsolete architecture layers
+- confirm the hero dataset and hero question remain the benchmark
+- identify which old staged/workflow artifacts should be removed or replaced
 
 ### Acceptance Criteria
+- the docs read like one coherent new phase
+- the preserved foundation is explicit
+- stale architectural assumptions are no longer the source of truth
 
-- A user can upload a CSV and ask a natural-language business question.
-- The app displays a useful schema and profile summary before analysis begins.
-- Invalid or malformed inputs fail clearly.
-- Uploaded data context and question survive Streamlit reruns within the same session.
+### Validation
+- doc consistency review
+- branch-level review before coding against the new docs
 
-### Validation / Check Steps
+---
 
-- Add tests for CSV loading and schema profiling.
-- Test with a clean dataset and at least one malformed or empty fixture.
-- Re-run `streamlit run app.py` and manually verify the profile display.
-
-## Milestone 3: Add Bounded Analysis Tools and the First Hero Flow
+## Milestone 1: Establish The Workspace-Centered Runtime
 
 ### Objective
-
-Implement the first real agentic BI flow: interpret a business question, execute bounded tool-based analysis, and return grounded findings for the hero demo path.
+Replace stage-centric runtime assumptions with an explicit analysis workspace.
 
 ### Scope
-
-- deterministic analysis tools
-- question interpretation and analysis planning
-- bounded tool planning and execution
-- grounded tables, charts, and insight summaries
-- one complete hero flow from question to provisional findings
+- workspace state models
+- source dataset identity
+- working dataset identity/version
+- transformation history
+- query trace area
+- evidence/work-product storage
+- handoff history
+- persisted active-owner continuity across turns
 
 ### Concrete Implementation Tasks
-
-- Implement a small deterministic tool set for:
-  - filtering and slicing
-  - grouping and aggregation
-  - segment comparison
-  - time-period comparison
-  - ranking top contributors or changes
-  - chart data preparation
-  - evidence packaging
-- Implement an interpreter or planner stage that turns the user question and dataset profile into:
-  - analysis objective
-  - analysis plan
-  - tool plan
-- Implement an analysis orchestration stage that selects and runs the bounded tools.
-- Generate grounded outputs including:
-  - evidence tables
-  - lightweight charts
-  - structured insight summaries
-  - candidate conclusion
-- Optimize this milestone around the hero demo question and dataset first.
+- define the workspace model
+- separate immutable source dataset from mutable working dataset representation
+- preserve schema/profile data in the workspace
+- store evidence, chart artifacts, findings, critique, and report artifacts in workspace state
+- preserve active-owner continuity across user turns using persisted runtime state or a checkpointer where appropriate
+- remove obsolete stage-oriented runtime state where it no longer helps
 
 ### Acceptance Criteria
+- the runtime centers on workspace state rather than workflow stages
+- source and working dataset roles are explicit
+- evidence and handoffs are preserved in the workspace
+- active ownership persists across turns until explicit handoff or task completion
 
-- The hero demo question can run end-to-end through deterministic tools.
-- The app produces grounded findings backed by tables or chart outputs.
-- The LLM is used for interpretation and synthesis, not as a substitute for data operations.
-- The result feels like an analytics copilot, not a generic chatbot answer.
+### Validation
+- workspace state tests
+- session persistence tests
+- active-owner persistence tests
+- hero-flow regression smoke test
 
-### Validation / Check Steps
+---
 
-- Add unit tests for the initial tool layer.
-- Run the hero demo path manually from a fresh session.
-- Inspect generated tables and chart outputs for correctness.
-
-## Milestone 4: Implement Analytical Branching and Guided Next Cuts
+## Milestone 2: Refactor Into A Persistent Chat Workspace
 
 ### Objective
-
-Make the workflow human-steerable by proposing meaningful next analytical directions and letting the user choose how the investigation continues.
+Turn the product into a persistent multi-turn conversation over one workspace instead of a one-shot analysis run.
 
 ### Scope
-
-- branch suggestion logic
-- branch display in the UI
-- human pause and resume flow
-- branch-driven follow-up analysis
-- decision logging
+- chat history
+- per-turn runtime behavior
+- conversational specialist responses
+- active-owner visibility
+- side-panel workspace continuity
 
 ### Concrete Implementation Tasks
-
-- Define structured branch outputs:
-  - branch question
-  - why the branch matters
-  - available options
-  - trade-offs
-  - recommended default
-- Implement branch suggestion logic based on:
-  - dataset profile
-  - current findings
-  - current analysis path
-- Prioritize branch patterns that fit the hero demo well, such as:
-  - region first vs category first vs customer segment first
-  - quarter-over-quarter vs year-over-year emphasis
-  - absolute decline vs margin-rate deterioration emphasis
-- Wire the workflow to pause when a branch is required and resume once the user selects an option.
-- Record the selected branch and surface it in the UI.
+- replace the one-shot run model with one bounded runtime turn per user message
+- preserve conversation history in workspace/session state
+- send the first user turn to the router and later turns directly to the current active specialist by default
+- make specialists respond conversationally while still updating structured workspace artifacts
+- keep side panels for schema, SQL traces, evidence, and handoffs
 
 ### Acceptance Criteria
+- the UI is chat-first
+- later user turns go directly to the current active specialist unless a handoff changes ownership
+- a normal turn no longer assumes final synthesis or report generation
 
-- The system proposes at least one meaningful analytical branch when multiple plausible next cuts exist.
-- The user can select a branch in the UI and resume the workflow cleanly.
-- The selected branch changes the downstream analysis path and outputs.
-- Branching feels like real human steering rather than a decorative prompt.
+### Validation
+- chat-history persistence tests
+- active-owner continuity tests
+- per-turn assistant-response tests
+- manual multi-turn walkthrough
 
-### Validation / Check Steps
+---
 
-- Add targeted tests for branch suggestion and selection behavior.
-- Manually verify pause and resume behavior in the Streamlit flow.
-- Confirm that branch selection is preserved in workflow state during reruns.
-
-## Milestone 5: Add Insight Synthesis and the Critic Layer
+## Milestone 3: Introduce DuckDB As The Primary Query Substrate
 
 ### Objective
-
-Separate grounded findings from reflective critique so the app can surface useful insights without presenting unchecked conclusions as final.
+Make DuckDB the main local analysis engine.
 
 ### Scope
-
-- stronger insight synthesis from tool outputs
-- explicit evidence packaging
-- critic and audit checks
-- confidence and caveat reporting
+- DuckDB setup
+- local table loading from CSV
+- working-table operations
+- SQL query execution tools
 
 ### Concrete Implementation Tasks
-
-- Refine insight synthesis so findings are explicitly grounded in tool outputs and evidence tables.
-- Implement evidence packaging for downstream reporting.
-- Implement a critic step that evaluates:
-  - weak evidence
-  - subgroup size concerns
-  - missing-data impact
-  - seasonality or period-comparison issues
-  - outlier-driven stories
-  - mix-shift effects
-  - mismatch between question and chosen metric
-- Separate critic findings from main findings in both workflow state and UI.
-- Generate confidence notes based on the strength and limitations of the evidence.
+- add DuckDB-backed dataset loading into the workspace
+- create tools for SQL execution and result capture
+- record executed SQL queries in the workspace
+- keep Pandas available where it is the better supporting tool
 
 ### Acceptance Criteria
+- the project is no longer documented or implemented as Pandas-only
+- local SQL queries can run over the working dataset
+- SQL traces are visible in the workspace
 
-- The app produces grounded insight summaries and a separate critic section.
-- Critic findings are visibly useful and can weaken or qualify the candidate conclusion.
-- The workflow no longer treats the first plausible interpretation as automatically final.
+### Validation
+- DuckDB tool tests
+- working-table tests
+- hero-flow SQL-backed smoke test
 
-### Validation / Check Steps
+---
 
-- Add tests for critic rules and evidence packaging.
-- Run the hero demo flow and verify that critic findings appear separately from the main findings.
-- Manually inspect whether the critic changes confidence or caveat wording in realistic cases.
-
-## Milestone 6: Build the Executive Brief Artifact
+## Milestone 4: Introduce The Data Engineering / Transformation Agent
 
 ### Objective
-
-Convert the workflow outputs into a final decision-ready artifact that feels useful in a real business or interview walkthrough.
+Add a true transformation-focused specialist that owns schema understanding and working-data preparation.
 
 ### Scope
-
-- markdown and HTML brief generation
-- final brief UI rendering
-- local artifact export
-- final recommendation and next actions
+- Data Engineering / Transformation Agent
+- schema/context tools
+- transformation tools
+- working dataset updates
 
 ### Concrete Implementation Tasks
-
-- Build a report generator that assembles:
-  - user question
-  - dataset and schema context
-  - analysis objective and path
-  - key evidence tables and charts
-  - selected branch decisions
-  - grounded findings
-  - critic review and caveats
-  - confidence level
-  - recommendation
-  - suggested next actions
-- Generate both markdown and HTML outputs.
-- Render the final brief cleanly in the UI.
-- Add artifact download controls and local file export behavior.
+- give the transformation agent access to schema/profile tools
+- add tools for rename, cast, fill/drop nulls, derived columns, and working-table updates
+- record transformations in the workspace
+- teach the transformation agent to hand off when the task becomes analytical interpretation rather than transformation
 
 ### Acceptance Criteria
+- the transformation agent owns real transformation work
+- the workspace records transformation history
+- the original uploaded CSV remains unchanged
 
-- The final output reads like an executive-style decision brief rather than a raw analysis dump.
-- Users can download the artifact in at least markdown and HTML formats.
-- The brief clearly ties the recommendation back to evidence, branch decisions, and critic review.
+### Validation
+- transformation-tool unit tests
+- immutability tests
+- working-version tests
 
-### Validation / Check Steps
+---
 
-- Add tests for report assembly.
-- Manually inspect generated markdown and HTML artifacts for structure and readability.
-- Re-run the full hero demo flow and confirm the brief is coherent end-to-end.
-
-## Milestone 7: Harden the Demo Path and Finalize MVP Readiness
+## Milestone 5: Add Conversational Guardrails For Destructive Transformations
 
 ### Objective
-
-Make the MVP reliable, explainable, and demo-ready without adding production complexity.
+Require explicit conversational approval before material working-dataset changes are applied.
 
 ### Scope
-
-- hero demo walkthrough polish
-- failure-state polish
-- end-to-end smoke coverage
-- regression checks
-- minimal persistence only if needed
-- documentation alignment
+- pending confirmation state
+- approval / denial turns
+- destructive-operation tracking
 
 ### Concrete Implementation Tasks
-
-- Standardize one canonical demo dataset and one canonical walkthrough question.
-- Tighten failure states and empty states for:
-  - no file uploaded
-  - unsupported or poorly matched questions
-  - unsupported schema
-  - failed analysis stages
-- Add end-to-end smoke checks for the full workflow.
-- Add regression coverage for the hero demo path.
-- Tighten the copy, defaults, and rendered sections so the app feels intentional rather than open-ended and half-formed.
-- Review whether Streamlit session state is sufficient.
-  - If yes, keep persistence in-memory only.
-  - If no, add the lightest possible local persistence for session resume or artifact retention.
-- Update docs if implementation choices require clarification.
+- detect guarded transformations
+- store pending confirmation state in the workspace
+- let a later user turn approve or deny the action
+- apply the transformation only after approval
+- record the outcome in transformation history
 
 ### Acceptance Criteria
+- destructive operations are not silently applied by default
+- approval and denial both preserve inspectable state
+- the conversation remains coherent after confirmation resolution
 
-- The app can be started from a clean local environment and used to complete the full hero demo path without manual code intervention.
-- Failure states are understandable and do not leave the user guessing which stage broke.
-- The MVP remains lightweight and avoids infrastructure or platform creep.
+### Validation
+- destructive-operation tests
+- confirmation-flow tests
+- working-dataset-version tests
 
-### Validation / Check Steps
+---
 
-- Run the full hero demo flow from a fresh session.
-- Run the project test suite and smoke checks.
-- Re-run `streamlit run app.py` and verify the canonical demo manually.
-- Confirm the final implementation still matches `PRD.md`, `ARCHITECTURE.md`, and this plan.
+## Milestone 6: Introduce The Analysis Agent With Bounded Iterative Tool Use
+
+### Objective
+Replace pre-baked analysis flow assumptions with bounded agent-controlled tool iteration.
+
+### Scope
+- Analysis Agent
+- analytical tool selection
+- bounded iterative tool use
+- evidence generation from small tools
+
+### Concrete Implementation Tasks
+- give the Analysis Agent access to small analytical tools
+- let the agent inspect workspace state before choosing tools
+- support repeated tool use within explicit limits
+- store tool traces, findings, and evidence in the workspace
+
+### Acceptance Criteria
+- the Analysis Agent chooses tools iteratively instead of relying on one oversized workflow tool
+- evidence accumulates as structured workspace artifacts
+- boundedness remains explicit
+
+### Validation
+- iterative-tool-use tests
+- bounded-runtime tests
+- hero-flow walkthrough
+
+---
+
+## Milestone 7: Add Explicit Specialist Handoffs
+
+### Objective
+Make ownership changes explicit, inspectable, and grounded in real task boundaries.
+
+### Scope
+- specialist-to-specialist handoffs
+- handoff records
+- handoff display in the UI
+
+### Concrete Implementation Tasks
+- define the handoff record shape
+- implement direct specialist-to-specialist handoffs
+- preserve handoff payloads and evidence references
+- align runtime behavior with Swarm-style explicit handoff tools and persisted active-owner continuity
+- surface handoff history in the UI
+
+### Acceptance Criteria
+- ownership changes are explicit
+- handoff records preserve structured metadata
+- the router is not needed for every transition
+- multi-turn continuity follows persisted active-owner runtime state rather than router re-assignment on every turn
+
+### Validation
+- handoff logging tests
+- active-owner persistence tests
+- handoff visibility checks
+
+---
+
+## Milestone 8: Add Selective Critique
+
+### Objective
+Introduce bounded late-stage review that can challenge weak conclusions when it materially changes the answer.
+
+### Scope
+- Critic Agent
+- critique artifact structure
+- bounded reconsideration behavior
+
+### Concrete Implementation Tasks
+- define when critique should appear instead of invoking it automatically every turn
+- route the current answer and evidence to the critic only when it materially changes the result
+- generate caveats, confidence notes, and critique findings
+- support at most one bounded reconsideration request with specific concerns rather than endless debate
+
+### Acceptance Criteria
+- critique is separate from primary findings
+- the critic can qualify or weaken weak conclusions
+- critique remains bounded
+- after one reconsideration, the system must either finalize or fail clearly
+
+### Validation
+- critic artifact tests
+- confidence and caveat tests
+- hero-flow review checks
+
+---
+
+## Milestone 9: Add On-Demand Reporting And Export
+
+### Objective
+Turn grounded workspace artifacts into a decision-ready output when the user explicitly asks for one.
+
+### Scope
+- on-demand report synthesis
+- markdown/HTML generation
+- export hooks
+
+### Concrete Implementation Tasks
+- build an on-demand synthesis step or tool that consumes workspace artifacts
+- generate final markdown and/or HTML
+- display the final brief in the UI
+- support local export
+
+### Acceptance Criteria
+- the app produces a strong report only when requested
+- the brief includes evidence and critique
+- export works locally
+
+### Validation
+- report-structure tests
+- export tests
+- final-output manual review
+
+---
+
+## Milestone 10: Demo Hardening And Cleanup
+
+### Objective
+Make the new architecture reliable, explainable, and clean enough for repeated walkthroughs.
+
+### Scope
+- hero-path hardening
+- stale-layer cleanup
+- error-state clarity
+- doc alignment
+
+### Concrete Implementation Tasks
+- remove stale workflow-centric remnants
+- tighten failure handling for unsupported requests
+- improve workspace and handoff visibility
+- align docs and runtime behavior
+
+### Acceptance Criteria
+- the canonical walkthrough is reliable
+- stale architectural residue is reduced
+- the repo feels coherent in the new phase
+
+### Validation
+- full test suite
+- compile checks
+- clean app startup
+- complete hero demo walkthrough
+
+---
 
 ## MVP Exit Criteria
 
-The MVP is complete when all of the following are true:
+The next-phase MVP is complete when all of the following are true:
 
-- A user can upload a CSV and ask a natural-language business question.
-- The system produces a structured schema and dataset profile.
-- The system interprets the question into a bounded analysis path.
-- The system explores the data through deterministic tools.
-- The system produces grounded tables, charts, and insight summaries.
-- The system presents at least one meaningful analytical branch and waits for user selection.
-- The selected branch changes the downstream analysis.
-- The system performs a critic pass before finalizing the conclusion.
-- The system generates a decision-ready final brief with evidence, caveats, confidence, and next actions.
-- The UI remains simple and local-first.
-- No unnecessary infrastructure has been introduced.
+- a user can upload a CSV and initialize a workspace
+- a user can continue the same analytical session across turns
+- source and working dataset roles are explicit
+- DuckDB backs the main analytical query path
+- the first user turn goes through the router and later turns go directly to the current specialist by default
+- the transformation agent owns real transformation work
+- destructive working-dataset changes require conversational approval
+- the Analysis Agent uses bounded iterative tools
+- handoffs between specialists are explicit
+- specialists respond conversationally while updating workspace artifacts
+- critique is defined as a selective planned capability rather than an always-on default phase
+- report generation is available on demand
+- the source dataset remains immutable
+- the app remains local-first, sequential, and inspectable
 
-## Explicitly Deferred Until After MVP
+---
 
-- warehouse and database connectors
-- semantic-layer platform behavior
-- multi-dataset joins
-- authentication and multi-user session management
-- cloud deployment and containerization
-- advanced persistence beyond what the MVP interaction strictly needs
-- vector database infrastructure
-- open-ended autonomous data science behavior
-- full enterprise BI platform features
+## Explicitly Deferred Until After This MVP
+
+- connector ecosystems
+- warehouse integrations
+- sandboxed arbitrary code execution
+- RAG or knowledge-base layers
+- auth and multi-user architecture
+- cloud deployment and platform infrastructure
+- enterprise data features
+- parallel execution
+- open-ended autonomy
+- DB-GPT platform breadth
+
+---
+
+## Summary
+
+This plan treats the reset as the next intentional phase of the same project.
+
+The next implementation phase is about:
+- centering the app on an explicit workspace conversation,
+- introducing DuckDB-backed structured analysis,
+- giving real ownership to transformation and analysis specialists,
+- making tools small and composable,
+- keeping handoffs explicit,
+- adding guarded multi-turn behavior,
+- and supporting critique and reporting only when they materially fit the conversation.

@@ -6,3 +6,5 @@
 .model-cache-small/
 __pycache__/
 *.pyc
+.env
+.env.*

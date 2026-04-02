@@ -2,163 +2,199 @@
 
 ## Purpose
 
-This document records recurring mistakes, mis-scoping patterns, and implementation lessons for Decision Intelligence Copilot.
+This document records recurring lessons and guardrails for the current architecture phase of Decision Intelligence Copilot.
 
-It exists to keep the project:
-- lightweight,
-- grounded,
-- demoable,
-- and aligned with the current MVP direction.
+The current phase is defined by:
+- workspace-centered state
+- specialist-agent ownership
+- DuckDB-backed analysis
+- deterministic evidence generation
+- explicit handoffs
+- bounded critique
 
-`LESSONS.md` is a guardrail document, not a brainstorming document.
-If a mistake, scoping failure, or implementation issue happens more than once, record it here so future work does not repeat it.
-
----
-
-## How to Use This File
-
-Add a new lesson when:
-- the same mistake happens more than once,
-- a scope drift pattern appears repeatedly,
-- an implementation choice repeatedly makes the app harder to reason about,
-- a validation gap repeatedly allows weak changes through,
-- or a product framing mistake repeatedly pulls the project away from the MVP.
-
-Each lesson should be:
-- short,
-- concrete,
-- implementation-oriented,
-- and phrased as a rule that future changes can follow.
-
-Good lesson shape:
-- what went wrong,
-- why it matters,
-- what rule should be followed next time.
-
-Do not use this file for:
-- speculative future ideas,
-- feature requests,
-- vague retrospectives,
-- or low-signal notes that do not change behavior.
+This file exists to prevent the repo from drifting back into stale assumptions.
 
 ---
 
 ## Current Standing Lessons
 
-## 1. Keep The Product Framed As A Lightweight Agentic BI Copilot
+## 1. Deterministic Tools Remain Core Assets
 
-The product should feel like a local-first BI and analytics copilot for one uploaded CSV, not a narrowly scripted decision-review toy and not a full enterprise BI platform.
-
-Rule:
-- keep the MVP centered on natural-language question intake, grounded tool-based analysis, human-steerable branching, critic review, and a final executive brief.
-
-## 2. Broad Question Intake Does Not Mean Unbounded Execution
-
-Natural-language business questions can be broad at the UI layer, but execution must still be routed into bounded deterministic tools.
+The earlier phase proved that deterministic tools are the trust layer of the product.
 
 Rule:
-- do not let freer input scope become an excuse for arbitrary agent behavior or fake autonomous analytics.
+- preserve and extend deterministic loading, profiling, querying, transformation, comparison, chart-prep, and evidence-packaging tools.
 
-## 3. Ground Core Data Work In Deterministic Python And Pandas
+## 2. Workspace State Matters More Than Stage State
 
-The LLM should not be the primary engine for loading data, filtering rows, performing aggregations, comparing periods, or generating evidence tables.
-
-Rule:
-- keep core data operations in deterministic code and let the LLM interpret, orchestrate, explain, critique, and report on structured outputs.
-
-## 4. Optimize Early For One Excellent Hero Demo Path
-
-The MVP becomes stronger when the first milestones optimize for one polished walkthrough instead of broad capability coverage.
+The product needs durable analytical context, not a heavy stage machine.
 
 Rule:
-- prioritize one canonical dataset, one canonical question, one meaningful branch, one convincing critic pass, and one strong final brief before broadening support.
+- prefer explicit workspace artifacts over workflow-stage bookkeeping.
 
-## 5. Human-Steerable Branches Must Feel Meaningful
+## 3. The Source Dataset Should Remain Immutable
 
-Branches are a differentiator only when they change the analytical story in a visible way.
-
-Rule:
-- prefer strategic next cuts such as region vs category vs segment, comparison emphasis, or metric emphasis.
-- avoid decorative branches that do not materially affect the downstream analysis.
-
-## 6. The Critic Layer Must Add Real Value
-
-If the critic is only a softer restatement of the findings, it does not justify its place in the product.
+Mutating the original upload makes the system harder to trust and harder to reason about.
 
 Rule:
-- make critic output challenge confidence, call out weak evidence, and surface caveats that could change how the result is interpreted.
+- preserve the uploaded CSV as the immutable source dataset and apply changes only to working dataset versions.
 
-## 7. The Final Artifact Must Read Like A Decision Brief
+## 4. Working Dataset Versions Need To Be Explicit
 
-A generic summary weakens the portfolio value of the app.
-
-Rule:
-- the final output should clearly show the question, analysis path, evidence, branch decisions, caveats, confidence, recommendation, and next actions.
-
-## 8. Do Not Overdesign The Workflow Early
-
-Premature orchestration complexity is a recurring failure mode in agentic projects.
+Transformations are part of the product, so they must be visible and traceable.
 
 Rule:
-- use the lightest staged workflow that supports the current milestone.
-- do not build elaborate LangGraph abstractions, subgraphs, agent swarms, or reusable orchestration frameworks before the happy path works.
+- always track the current working dataset and maintain a transformation history.
 
-## 9. Avoid Infrastructure Creep
+## 5. Broad Specialist Agents Are Enough For The MVP
 
-This repository is intentionally local-first and MVP-first.
-
-Rule:
-- do not introduce Postgres, Redis, queues, microservices, Docker requirements, cloud deployment layers, warehouse connectors, semantic-layer infrastructure, or multi-user architecture unless the source-of-truth docs explicitly require them.
-
-## 10. Keep The UI Thin And Product-Focused
-
-Frontend complexity can absorb time without improving the core demo.
+The product does not need many narrow agents to feel agentic.
 
 Rule:
-- Streamlit should stay simple and should focus on upload, question intake, profile visibility, workflow progress, tables and charts, branch selection, critic findings, final brief display, and artifact download.
+- keep the agent set small and broad until the product proves a real need for further specialization.
 
-## 11. Fail Clearly Instead Of Faking Coverage
+## 6. The Router Should Not Micromanage Every Step
 
-A misleading answer is worse than a bounded failure in this project.
-
-Rule:
-- if the dataset is unusable, the schema does not support the requested analysis, or the question exceeds current tool support, fail clearly and stop rather than fabricating confidence.
-
-## 12. Test Structure, State, And Evidence More Than Prose
-
-LLM wording will vary. The product quality comes from grounded structure, not exact phrasing.
+Centralized routing for every transition makes the system less agentic and more artificial.
 
 Rule:
-- test deterministic tools thoroughly, test workflow state transitions and pause or resume behavior, and validate that outputs include required evidence-backed sections rather than snapshotting exact wording.
+- keep the router focused on the first assignment and only revisit it when re-coordination is truly needed.
 
-## 13. Keep Docs In Sync With Scope Pivots
+## 7. Handoffs Must Be Meaningful And Explicit
 
-When the product framing changes, stale docs quickly create confusion and implementation drift.
+Ownership changes are part of the product behavior, not hidden runtime detail.
 
 Rule:
-- if a change affects product scope, architecture, milestone sequencing, test expectations, or recurring guardrails, update `PRD.md`, `ARCHITECTURE.md`, `PLAN.md`, `TESTS.md`, and `LESSONS.md` intentionally in the same pass where feasible.
+- every handoff should preserve who handed off, who received it, why, and what context was passed.
+
+## 8. Active Ownership Should Persist Across Turns
+
+The product feels less agentic when ownership is implicitly reset every turn.
+
+Rule:
+- the currently active specialist should remain the owner across user turns until explicit handoff or task completion.
+
+## 9. Chat History Is Product State
+
+This product is no longer a one-shot run wrapper around a dataset.
+
+Rule:
+- preserve conversation history, active owner, and workspace artifacts together across the full session.
+
+## 10. Avoid Giant Workflow Tools
+
+Large one-click tools hide the analytical path and reduce specialist ownership.
+
+Rule:
+- prefer small composable tools and let the active agent decide which tool to call next.
+
+## 11. Overbuilt Runtime Machinery Is Not The Product
+
+The repo gets harder to reason about when runtime structure becomes more important than analytical behavior.
+
+Rule:
+- keep orchestration lightweight and do not turn the repo into a graph-engineering exercise.
+
+## 12. DuckDB Should Strengthen Analysis, Not Widen Scope
+
+DuckDB helps make local structured analysis stronger.
+It does not justify turning the repo into a full platform.
+
+Rule:
+- use DuckDB to improve local queryability and traceability, not to widen the MVP into connector sprawl.
+
+## 13. Pandas Still Matters, But As Support
+
+The earlier phase proved that Pandas is useful, but the new phase should not remain Pandas-only by default.
+
+Rule:
+- use DuckDB as the primary query substrate and Pandas as supporting infrastructure for shaping, chart prep, and evidence packaging.
+
+## 14. Critique Should Remain Bounded
+
+An always-on critic makes the system noisy and expensive.
+
+Rule:
+- keep critique near the end of the task, allow at most one bounded reconsideration request, and then finalize or fail clearly.
+
+## 15. Do Not Auto-Finalize Every Turn
+
+The product loses continuity when every turn is treated like a complete analytical run.
+
+Rule:
+- preserve the workspace conversation across turns and generate reports only when explicitly requested.
+
+## 16. Summarized Workspace Context Beats Raw State Dumps
+
+Agents need enough context to act well, not the entire raw workspace on every turn.
+
+Rule:
+- preserve the full structured workspace in system state, but pass agents a bounded summarized view of relevant context.
+
+## 17. Fail Clearly Instead Of Faking Capability
+
+Forcing unsupported requests into plausible-looking answers damages trust.
+
+Rule:
+- stop clearly when the request exceeds current tool or workspace support.
+
+## 18. Preserve The Foundation Phase Instead Of Restarting Casually
+
+The earlier phase created useful groundwork.
+
+Rule:
+- preserve the useful foundation phase and refactor forward from it rather than restarting for aesthetic reasons.
+
+## 19. Keep The UI Thin And Artifact-Focused
+
+The value of the UI is in showing workspace state, evidence, handoffs, critique, and the final artifact.
+
+Rule:
+- do not let the UI turn into the main engineering project.
+
+## 20. Pending Confirmation Is Part Of The Trust Model
+
+Material data changes should not be treated as a minor UX detail.
+
+Rule:
+- preserve explicit pending confirmation state for guarded transformations until the user approves or denies the action.
+
+## 21. Destructive Transformations Need Guardrails
+
+Trust drops quickly when agents silently make material data changes.
+
+Rule:
+- require explicit guardrails for destructive working-dataset operations and preserve confirmation state when they occur.
+
+## 22. Docs Must Reset Cleanly When Architecture Resets
+
+Small doc edits on top of stale assumptions create long-term confusion.
+
+Rule:
+- when the architectural center changes, rewrite the docs coherently rather than patching the old worldview lightly.
 
 ---
 
 ## Anti-Patterns To Watch For
 
-These are strong warning signs that the project is drifting:
+These are signs the repo is drifting:
 
-- the app starts sounding like a generic `chat with your CSV` demo
-- the LLM is doing core calculations that should be deterministic
-- branch options are cosmetic and do not change the analysis path
-- critic output is present but does not challenge the conclusion
-- the final brief reads like a dump of intermediate notes instead of a decision-ready artifact
-- orchestration abstractions become more complex than the supported workflow
-- infrastructure is added before the hero demo is stable
-- docs describe one product while the code is implementing another
+- stage bookkeeping grows faster than workspace value
+- agents are wrappers around giant predetermined workflow tools
+- the router becomes the controller for every action
+- handoffs exist for theater rather than ownership clarity
+- the original dataset is mutated directly
+- DuckDB is added but the tool layer remains opaque
+- Pandas-only habits keep the app from becoming a true local analytical workspace
+- runtime structure becomes more complex than the analytical behavior it supports
+- the project drifts into DB-GPT-style platform breadth
 
 ---
 
 ## Update Rule
 
-When adding a new lesson:
-- keep the entry short,
-- write it as a future rule,
-- remove or rewrite stale lessons if the product direction changes,
-- and prefer a small number of high-signal lessons over a long archive of minor notes.
+When adding or revising a lesson:
+- keep it short
+- make it implementation-oriented
+- write it as a future rule
+- remove stale lessons when the architecture changes

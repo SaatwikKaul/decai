@@ -1,6 +1,6 @@
 # Decision Intelligence Copilot
 
-Local-first agentic BI MVP for one uploaded CSV at a time.
+API-backed agentic BI MVP for one uploaded CSV at a time.
 
 ## Local Setup
 
@@ -17,23 +17,18 @@ Install dependencies into the virtual environment:
 python3 -m pip install -r requirements.txt
 ```
 
-Optional local model configuration:
+Configure an API-backed LangChain chat model:
 
-- default local model: `mlx-community/Qwen2.5-3B-Instruct-4bit`
-- supported lighter fallback: `mlx-community/Qwen2.5-1.5B-Instruct-4bit`
-- override model with `DECISION_COPILOT_LOCAL_MODEL`
-- override cache path with `DECISION_COPILOT_MODEL_CACHE`
+- set `OPENAI_API_KEY`
+- optional model override: `DECISION_COPILOT_API_MODEL`
+- optional provider override: `DECISION_COPILOT_MODEL_PROVIDER`
+- optional base URL override: `DECISION_COPILOT_API_BASE_URL`
 
-Warm up the local MLX model before the first app run if you want the download to happen up front:
-
-```bash
-python3 -m src.llm.local_provider --warmup
-```
-
-Example fallback warmup:
+Example:
 
 ```bash
-DECISION_COPILOT_LOCAL_MODEL=mlx-community/Qwen2.5-1.5B-Instruct-4bit python3 -m src.llm.local_provider --warmup
+export OPENAI_API_KEY=your_key_here
+export DECISION_COPILOT_API_MODEL=gpt-4.1-mini
 ```
 
 Run the app:

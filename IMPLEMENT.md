@@ -2,575 +2,422 @@
 
 ## Purpose
 
-This document governs how implementation should be carried out in this repository.
+This document defines how implementation should be carried out during the architecture reset phase.
 
-It is an execution playbook, not a product scope document.
-Its job is to keep day-to-day coding disciplined, aligned, and scoped correctly while Decision Intelligence Copilot is being built.
-
-Use this file to guide:
-- how milestones are implemented,
-- how code changes are scoped,
-- how the workflow is built,
-- how validation is performed,
-- and how implementation drift is prevented.
+It is an execution playbook, not a product-scope document.
+Its job is to keep coding aligned with the new architecture:
+- specialist agent ownership,
+- explicit analysis workspace state,
+- DuckDB-backed querying,
+- bounded iterative tool use,
+- explicit handoffs,
+- deterministic evidence generation,
+- selective critique when relevant,
+- and on-demand report generation from grounded artifacts.
 
 ---
 
-## Source-of-Truth Precedence
+## Source-Of-Truth Precedence
 
-Use the project docs in this order during implementation:
+Use the project docs in this order:
 
 1. `PRD.md`
-Product intent, scope, and MVP boundaries.
-
 2. `ARCHITECTURE.md`
-Technical structure, workflow shape, and system boundaries.
-
 3. `PLAN.md`
-Milestone sequencing and what should be built next.
-
 4. `IMPLEMENT.md`
-Execution discipline for how work should be carried out.
-
 5. `TESTS.md`
-Validation expectations and milestone check requirements.
-
 6. `AGENTS.md`
-Repository-wide implementation guardrails and working style expectations.
-
 7. `LESSONS.md`
-Recurring mistakes and anti-patterns to avoid.
 
-### How To Use These Together
+If code and docs drift:
+- stop,
+- determine which is wrong,
+- then intentionally align them.
 
-- Use `PRD.md` to decide whether something belongs in the MVP at all.
-- Use `ARCHITECTURE.md` to decide where a change belongs and what technical shape it should take.
-- Use `PLAN.md` to decide whether the current milestone should include the work now or later.
-- Use `IMPLEMENT.md` to decide how to execute the work without overbuilding.
-- Use `TESTS.md` to decide what must be validated before calling the work complete.
-- Use `AGENTS.md` to stay aligned with repo-wide constraints and working style.
-- Use `LESSONS.md` to avoid repeating known mistakes.
-
-### If Code And Docs Drift
-
-If implementation and docs diverge:
-- do not ignore the mismatch,
-- do not quietly continue coding,
-- determine whether the code or the docs are correct,
-- then update the appropriate doc or revise the code intentionally.
-
-Do not allow silent drift between:
-- product scope,
-- architecture,
-- milestone sequencing,
-- implementation behavior,
-- validation expectations.
+Do not continue coding on top of ambiguity.
 
 ---
 
 ## Implementation Philosophy
 
-### MVP First
+### 1. Evolve, Do Not Restart
+This is the same project continuing into a new phase.
 
-Build the smallest useful version that demonstrates the core product promise.
+Preserve useful foundations where they still fit:
+- ingestion
+- schema/profile logic
+- deterministic tools
+- evidence packaging
+- chart preparation
+- Streamlit shell
+- hero dataset and walkthrough
 
-Prioritize:
-- one uploaded CSV,
-- natural-language business question intake,
-- grounded analysis tooling,
-- human-steerable branching,
-- critic behavior,
-- final brief generation,
-- local demoability.
+Refactor architecture, not product value, unless the milestone explicitly changes product behavior.
 
-Do not prioritize:
-- platform breadth,
-- enterprise readiness,
-- generic extensibility,
-- infrastructure completeness,
-- frontend polish.
+### 2. Workspace First
+The central state object is now the analysis workspace.
 
-### One Polished Vertical Slice First
+Optimize for:
+- source dataset tracking
+- working dataset tracking
+- conversation history
+- transformation history
+- query traces
+- evidence artifacts
+- findings
+- critique
+- handoffs
+- report artifacts
 
-The first real goal is one strong end-to-end walkthrough, not broad coverage.
+Do not optimize for stage-machine completeness.
+Agents should generally consume a bounded summarized workspace view for the current turn rather than the full raw workspace.
 
-That means:
-- build the hero flow early,
-- make it grounded,
-- make it understandable,
-- make it reliable,
-- then broaden only after it works.
-
-### Local-First
-
-Assume the product runs:
-- locally,
-- in-process,
-- with Streamlit,
-- on one user session,
-- on one uploaded CSV at a time.
-
-### Simple, Inspectable Code
-
-The code should be easy to review quickly.
-
-Prefer:
-- explicit modules,
-- explicit state,
-- explicit tool inputs and outputs,
-- simple orchestration,
-- readable Pandas logic.
+### 3. Broad Agents, Small Tools
+The architectural center is:
+- a few broad specialists
+- small composable tools
+- explicit handoffs
 
 Avoid:
-- magical indirection,
-- framework-heavy abstractions,
-- hidden behavior in prompts,
-- architecture that is more complex than the workflow.
+- giant workflow tools
+- many narrow agents
+- orchestration machinery as the main product
 
-### Strong Portfolio Value Over Platform Breadth
+### 4. Local-First And Bounded
+Assume:
+- one local app
+- one uploaded CSV
+- one active agent at a time
+- one bounded runtime turn per user message
+- bounded turns
+- bounded tool calls
+- bounded critic review when introduced
 
-The project should feel like a compelling, thoughtful product demo.
-
-That means:
-- grounded outputs,
-- visible reasoning artifacts,
-- meaningful branch points,
-- useful critic output,
-- and a strong final brief.
-
-### Grounded Analysis Over Free-Form LLM Behavior
-
-The LLM should support the workflow.
-It should not replace the deterministic analysis layer.
-
-Core evidence should come from:
-- Python,
-- Pandas,
-- explicit tools,
-- and structured outputs.
+### 5. Deterministic Execution Remains Core
+LLMs decide what to do and synthesize what happened.
+DuckDB, Pandas, and deterministic tools remain the source of truth for actual analytical work.
 
 ---
 
 ## Milestone Execution Rules
 
 ### Implement One Milestone At A Time
-
-Only implement the milestone or subtask currently being worked on.
+Only build the current milestone or explicitly requested subtask.
 
 Do not:
-- partially implement future milestones,
-- add infrastructure because it might be useful later,
-- widen scope because a later phase will need it.
+- partially build later milestones
+- smuggle platform ambitions into the MVP
+- widen scope because the architecture could theoretically support it later
 
 ### Keep The App Runnable After Every Milestone
-
 At the end of each milestone:
-- the app should still start,
-- the current workflow should still run,
-- and the repo should remain in a usable state.
+- the app should still start
+- the runtime should still execute as far as that milestone requires
+- the repo should remain in a coherent state
 
-### Keep Diffs Scoped And Minimal
-
-Make the smallest reasonable change that completes the current task.
+### Keep Diffs Scoped
+Make the smallest reasonable change that cleanly achieves the milestone.
 
 Avoid:
-- broad refactors,
-- unrelated cleanup,
-- speculative reorganizations,
-- renaming large areas of the codebase without strong reason.
+- broad unrelated cleanup
+- speculative abstractions
+- major renames without architectural payoff
 
-### Do Not Speculate Beyond The Plan
+### Refactor Before Replacing
+Before deleting or replacing code, ask:
+- does it still help the workspace-centered architecture?
+- does it strengthen deterministic evidence generation?
+- does it reduce confusion or increase it?
 
-If a current milestone does not require:
-- richer persistence,
-- additional agent roles,
-- deeper abstractions,
-- broader analysis coverage,
-- or new infrastructure,
-
-do not add them.
-
-### Treat Milestone Acceptance Criteria As Build Boundaries
-
-Use `PLAN.md` milestone acceptance criteria as the implementation stop line.
-
-If the acceptance criteria are met and validated, stop and hand off rather than continuing into adjacent work.
+If the module still fits, adapt it.
+If it only preserves a stale worldview, remove it.
 
 ---
 
-## Vertical Slice Strategy
+## Workspace Implementation Rules
 
-Prioritize the hero flow early and keep using it as the primary design benchmark.
+### Keep Source Data Immutable
+The uploaded CSV is the immutable source dataset.
 
-### Build The Smallest End-To-End Path First
+Do not:
+- overwrite it
+- silently mutate it
+- treat it as the working dataset
 
-The first complete path should show:
-- CSV upload,
-- schema and profile generation,
-- natural-language question intake,
-- bounded tool-based analysis,
-- one meaningful branch,
-- one branch-driven follow-up,
-- critic review,
-- final executive brief.
+### Use Working Dataset Versions
+Transformations should apply to the working dataset representation.
 
-### Optimize The Hero Walkthrough Before Broadening
+The working dataset should be tracked explicitly.
 
-If the hero walkthrough is weak, adding more coverage is the wrong move.
+### Record Transformations
+Whenever the working dataset changes, record:
+- what changed
+- why
+- which agent made the change
+- and what the new working version is
 
-Broaden only after:
-- the core walkthrough works,
-- the outputs are grounded,
-- the branch is meaningful,
-- the critic is useful,
-- the final brief is coherent.
+### Preserve Query And Tool Traces
+The workspace should capture:
+- executed SQL
+- tool calls
+- evidence artifacts
+- findings
+- handoffs
 
-### Prefer Depth In The Main Flow Over Breadth Elsewhere
+These are not optional extras.
+They are the product’s inspectability layer.
 
-A narrower but polished walkthrough is better than a wide set of shallow features.
+### Preserve Conversation State
+The workspace should preserve:
+- chat history
+- current active owner
+- pending confirmation state when relevant
+- report artifact availability
 
----
-
-## Workflow Implementation Rules
-
-### Keep Orchestration Simple
-
-Use a staged workflow that is easy to inspect and explain.
-
-LangGraph is appropriate, but only if used simply.
-Do not build:
-- elaborate graph abstractions,
-- reusable subgraph frameworks,
-- large agent swarms,
-- orchestration systems that exceed the current workflow needs.
-
-### Target MVP Flow Shape Explicitly
-
-Cap the MVP workflow to:
-1. one initial analysis pass,
-2. one branch-driven follow-up pass,
-3. then critic,
-4. then final brief.
-
-This cap is intentional.
-
-### Do Not Build Open-Ended Autonomous Loops
-
-Do not implement:
-- recursive self-improvement loops,
-- autonomous self-debugging loops,
-- open-ended replanning cycles,
-- multi-turn autonomous exploration loops without clear bounds.
-
-If more workflow breadth is needed later, it must be added intentionally in a future milestone.
-
-### Keep Workflow State Explicit
-
-Each stage should read and write well-defined fields.
-
-Do not hide important workflow control in:
-- unstructured prompt text,
-- implicit globals,
-- fragile UI callbacks,
-- or ad hoc side effects.
-
-### Preserve Product-Visible Reasoning Artifacts
-
-The workflow should produce artifacts users can see and understand, such as:
-- schema/profile summary,
-- analysis plan,
-- executed analytical path,
-- branch question and options,
-- findings,
-- critic notes,
-- final recommendation.
+The product is not a sequence of isolated one-shot runs.
 
 ---
 
-## Tool-Layer Rules
+## DuckDB And Pandas Rules
 
-### Keep Tools Deterministic
+### DuckDB Is The Primary Query Engine
+Use DuckDB as the main substrate for local analytical querying and working-table operations.
 
-Data operations should be performed by deterministic Python and Pandas tools.
+That means:
+- analytical SQL belongs in DuckDB
+- working-table creation belongs in DuckDB
+- structured local query execution belongs in DuckDB
 
-Prefer explicit functions for:
-- loading data,
-- profiling schema,
-- filtering,
-- grouping and aggregation,
-- comparison,
-- ranking,
-- chart data preparation,
-- evidence packaging.
+### Pandas Has A Supporting Role
+Use Pandas for:
+- schema/profile helpers
+- shaping query results when convenient
+- chart preparation
+- evidence packaging
+- auxiliary transformation helpers where SQL is not the clearest path
 
-### Keep The Tool Layer Small
+Do not keep describing the project as Pandas-only.
 
-The tool layer should remain:
-- bounded,
-- testable,
-- inspectable,
-- easy to reason about.
-
-Do not create a large tool catalog before it is needed.
-
-### Prefer Clear Functions Over Generic Execution
-
-Prefer explicit functions and narrow utilities over:
-- arbitrary code generation,
-- notebook-style execution,
-- unrestricted Python execution by default,
-- generic tool-call systems that hide what the app actually supports.
-
-### Make Tool Outputs Structured
-
-Tool outputs should be shaped for downstream use by:
-- planner logic,
-- insight synthesis,
-- branching,
-- critic review,
-- and final report generation.
-
-Return structured data, not only prose.
+### Keep Their Responsibilities Clear
+If a task is fundamentally SQL-shaped or table-shaped, prefer DuckDB.
+If a task is fundamentally dataframe-shaping or artifact-prep, Pandas is acceptable.
 
 ---
 
-## LLM Usage Rules
+## Agent And Tool Rules
 
-Use LLMs for:
-- question interpretation,
-- planning,
-- tool selection or suggestion,
-- insight synthesis,
-- branch explanation,
-- critic narrative,
-- final brief writing.
+### Router Is First Assignment Only
+The router decides the first owner.
+After that, specialists own the task unless a handoff occurs.
 
-Do not use LLMs as the primary engine for:
-- loading data,
-- schema detection,
-- filtering rows,
-- aggregations,
-- comparisons,
-- metric calculations,
-- evidence generation.
+Do not make the router the permanent central controller.
 
-### Broad Input, Bounded Execution
+### Transformation Agent Is A Real Owner
+The Data Engineering / Transformation Agent is not a fake pre-processing wrapper.
 
-Natural-language input can be broad.
-Execution still must route into bounded supported operations.
+It should own:
+- schema understanding
+- transformation operations
+- data readiness
+- working-data creation
+- handoff to analysis when appropriate
 
-If a question exceeds current support:
-- say so clearly,
-- fail honestly,
-- and do not fabricate a fully grounded answer.
+### Analysis Agent Is A Real Owner
+The Analysis Agent should:
+- inspect the current workspace
+- decide which analytical tool to call next
+- produce evidence
+- respond conversationally each turn
+- generate a report only when the user explicitly asks for one
+- continue, hand off, or stop
 
-### Validate Structure More Than Exact Wording
+### Critic Is Planned Selective Review
+The critic is planned as a bounded late-stage capability rather than a constant live step in every turn.
+Do not make the critic a constant adversary on every step.
 
-LLM outputs should be designed to produce structured sections and fields.
+### Prefer Small Composable Tools
+Tools should be discrete and inspectable.
 
-Implementation should favor:
-- explicit schemas where useful,
-- predictable fields,
-- product-visible sections,
-- evidence-linked narratives.
+Avoid:
+- one-click “analyze everything”
+- one-click “transform everything”
+- oversized tools that hide analytical decisions
 
-Do not hardwire the product around brittle exact-text expectations.
+### Tools Should Write Structured Workspace Artifacts
+Tool outputs should update the workspace with structured artifacts rather than burying results in free-form text.
 
----
-
-## UI Implementation Rules
-
-### Streamlit Only For MVP
-
-Use Streamlit for the MVP UI.
-Do not introduce a different frontend stack unless explicitly requested.
-
-### Keep The UI Workflow-Oriented
-
-Implement only what is needed for:
-- file upload,
-- question input,
-- schema and profile display,
-- workflow progress,
-- tables and charts,
-- branch selection,
-- critic findings,
-- final brief display,
-- artifact download.
-
-### Avoid UI Scope Creep
-
-Do not add:
-- authentication,
-- advanced styling systems,
-- multi-page navigation unless clearly needed,
-- dashboards unrelated to the workflow,
-- collaboration features,
-- frontend state systems more complex than Streamlit needs.
-
-### Make Important Workflow Stages Visible
-
-The UI should help the user understand:
-- where they are in the process,
-- what was analyzed,
-- what branch is being offered,
-- what caveats were found,
-- and what final recommendation is being made.
+### Do Not Auto-Finalize Every Turn
+A normal analytical turn should not assume it must finalize the whole task, invoke critique, or generate a report.
+Preserve continuity unless the user explicitly asks to wrap up or the runtime must fail clearly.
 
 ---
 
-## State And Persistence Rules
+## Orchestration Rules
 
-### Use Typed Workflow State Where Possible
+### Do Not Overengineer Runtime Structure
+Do not make runtime topology the main design object.
 
-State should be explicit and typed where practical.
+If agent/tool/handoff behavior can solve the problem directly, prefer that over adding runtime machinery.
 
-Prefer:
-- clear state models,
-- predictable fields,
-- explicit transitions,
-- explicit status and error fields.
+### Keep The Runtime Thin
+The runtime should mainly:
+- hold the workspace
+- keep track of the active owner
+- preserve conversation continuity
+- allow bounded sequential tool use
+- record handoffs
+- stop cleanly
 
-### Prefer Streamlit Session State First
+The currently active specialist should persist across user turns until explicit handoff or task completion.
+Use persisted runtime state or a checkpointer where appropriate to preserve that continuity.
 
-Use Streamlit session state as the default mechanism for:
-- current inputs,
-- workflow progress,
-- branch selection state,
-- current outputs.
+### Route Later Turns Directly To The Current Specialist
+The first user turn should go to the router.
+Later user turns should go directly to the currently active specialist by default unless an explicit handoff changes ownership.
 
-### Prefer Local File Export For Artifacts
+### Keep Handoffs Explicit
+Every handoff should preserve:
+- `from_agent`
+- `to_agent`
+- `reason`
+- payload/context
+- evidence references where relevant
+- turn index or timestamp if useful
 
-Use local file export for final brief artifacts.
+### Keep Execution Sequential
+Do not introduce:
+- parallel execution
+- concurrent agent branches
+- fan-out/fan-in
 
-### Only Add More Persistence If Truly Needed
+### Align Runtime Behavior With Swarm-Style Handoffs
+Prefer a Swarm-style handoff model in which the active specialist remains active across turns and ownership changes only through explicit handoff tools.
+Do not recreate a router-micromanaged loop when persisted active-owner runtime state is sufficient.
 
-Only add:
-- JSON snapshots,
-- SQLite,
+### Bound The Runtime Explicitly
+The implementation should support explicit limits such as:
+- max turns
+- max tool calls
+- bounded critique reconsideration
 
-if the current milestone genuinely requires them for UX or validation.
-
-Do not introduce heavier persistence.
-
----
-
-## Error Handling Rules
-
-### Fail Clearly And Visibly
-
-When something breaks:
-- identify the failing stage,
-- preserve enough context to debug,
-- show a useful message,
-- stop the workflow honestly.
-
-### Avoid Silent Fallbacks
-
-Do not quietly:
-- skip failed stages,
-- invent missing results,
-- substitute vague prose for missing evidence,
-- or continue as if the analysis succeeded.
-
-### Unsupported Questions Or Schemas Should Fail Honestly
-
-If the current dataset or question is outside the supported path:
-- say so,
-- surface the limitation,
-- do not pretend the result is grounded if it is not.
-
-### Preserve Context In Failure
-
-The system should preserve enough information to understand:
-- what step failed,
-- what input caused it,
-- what state existed at the time,
-- and whether the user can retry.
+Fail clearly when a request exceeds supported behavior.
 
 ---
 
-## Validation And Handoff Rules
+## Destructive-Transformation Rules
+
+### Guard Destructive Operations
+Potentially destructive operations such as:
+- dropping rows
+- dropping columns
+- irreversible casts
+- overwriting values
+- heavy filtering
+
+should be treated as guarded operations.
+
+### Destructive-Operation Policy
+
+| Policy | Examples | Default Behavior |
+| --- | --- | --- |
+| Safe by default | rename column, add derived column, non-lossy normalization or standardization, reversible metadata-like cleanup where appropriate | may apply directly and record the change |
+| Require confirmation | drop rows, drop columns, overwrite values, irreversible type coercions, heavy filtering that materially changes the working dataset | require explicit confirmation before applying |
+
+### Prefer Confirmation Before Material Change
+If an operation materially changes the working dataset, the architecture should assume the system may ask the user for confirmation before applying it.
+
+### Keep The Guardrail Inspectable
+Guarded-operation requests and outcomes should be recorded in workspace state.
+
+### Pending Confirmation Is Runtime State
+Guarded transformations should create explicit pending confirmation state and wait for a later user turn to approve or deny the action before applying the change.
+
+### On-Demand Reports Only
+Report generation should be implemented as an explicit user-triggered path rather than the automatic end of a normal analytical turn.
+
+---
+
+## Validation Rules
 
 ### Validate After Every Milestone
+At minimum, run the validations required by `TESTS.md` that correspond to the milestone.
 
-After implementing a milestone or meaningful subtask:
-- run the validations required by `TESTS.md`,
-- perform the relevant manual checks,
-- confirm the app remains runnable,
-- and verify the hero path has not regressed.
+### Validate The Workspace, Not Just Output Text
+Validation should confirm:
+- workspace correctness
+- immutability of the source dataset
+- working-version behavior
+- SQL trace logging
+- transformation history
+- handoff logging
+- active-owner persistence across turns
+- bounded runtime behavior
+- report artifact shape
 
-### Do Not Claim Completion Without Verification
+### Prefer Structural Validation Over Prompt Snapshotting
+Do not overfit tests to exact model wording.
+Prefer validating artifact structure and grounded references.
 
-A milestone is not complete because the code compiles or looks plausible.
-
-It is complete only when:
-- the required automated checks pass,
-- the required manual checks are performed,
-- and the outputs behave as expected.
-
-### Summarize Handoff Clearly
-
-When handing work back, summarize:
-- what changed,
-- what was validated,
-- what remains incomplete,
-- and any known limitations or follow-up items.
-
-### Keep Validation Aligned With The Current Milestone
-
-Do not over-test unrelated future behavior.
-Do not skip required checks for the current milestone.
+### Summarize Every Milestone Clearly
+When finishing a milestone, summarize:
+- what changed
+- what was preserved
+- what was validated
+- what remains deferred
 
 ---
 
 ## What Not To Build Yet
 
-Do not build these unless the source-of-truth docs explicitly change:
-- authentication,
-- Docker as a requirement,
-- Postgres,
-- Redis,
-- task queues,
-- warehouse or database connectors,
-- semantic-layer platform behavior,
-- cloud deployment,
-- external SaaS integrations,
-- free-form Python execution agents by default,
-- enterprise BI platform features,
-- broad autonomous multi-agent systems.
-
-These are explicitly deferred because they pull the repo away from the MVP.
+Do not add by default:
+- auth
+- Docker as a requirement
+- Postgres or Redis
+- queues or workers
+- connector ecosystems
+- warehouse integrations
+- RAG
+- vector databases
+- sandboxed arbitrary code execution
+- platform-scale skill systems
+- enterprise BI infrastructure
+- parallel execution
+- open-ended autonomy
 
 ---
 
 ## Working Style Expectations
 
-When doing implementation work:
-1. read the relevant docs first,
-2. plan before non-trivial work,
-3. implement only the requested milestone or subtask,
-4. keep the diff scoped,
-5. validate immediately,
-6. update docs only when needed and intentionally,
-7. summarize the result clearly.
+When asked to perform work:
+1. read the docs first
+2. identify what from the foundation phase should be preserved
+3. plan the smallest viable milestone change
+4. implement only that milestone
+5. validate immediately
+6. update docs only when needed and intentionally
+7. summarize clearly
 
 When uncertain, prefer:
-- smaller scope,
-- simpler code,
-- explicit structure,
-- deterministic behavior,
-- grounded outputs,
-- stronger demo value.
+- smaller scope
+- simpler runtime behavior
+- explicit workspace structure
+- small composable tools
+- deterministic evidence
+- maintainability
 
 ---
 
-## Practical Rule Of Thumb
+## Summary
 
-If a proposed implementation feels:
-- more like platform engineering than product delivery,
-- more like autonomous research than bounded analytics,
-- more like infrastructure than a local MVP,
-- or more like generic AI magic than grounded evidence generation,
+Implementation in this repository should treat the architecture reset as a focused evolution of a working foundation.
 
-it is probably outside the current implementation target and should be reduced in scope.
+The build standard is:
+- preserve useful earlier work,
+- center the app on an explicit analytical workspace,
+- use DuckDB for structured analysis,
+- keep agents broad,
+- keep tools small,
+- keep the source dataset immutable,
+- keep handoffs explicit,
+- keep critique bounded,
+- and keep the app understandable in a live walkthrough.

@@ -1,1 +1,1 @@
-"""Local LLM provider modules."""
+"""Chat-model adapter modules."""

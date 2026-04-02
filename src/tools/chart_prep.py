@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from src.tools.evidence import _dataframe_to_records
+from src.tools.evidence import dataframe_to_records
 from src.workflow.state import ChartOutput
 
 
@@ -22,7 +22,7 @@ def prepare_line_chart_data(
         x_field=x_field,
         y_field=y_field,
         description=description,
-        data=_dataframe_to_records(chart_frame),
+        data=dataframe_to_records(chart_frame),
     )
 
 
@@ -42,5 +42,5 @@ def prepare_bar_chart_data(
         x_field=x_field,
         y_field=y_field,
         description=description,
-        data=_dataframe_to_records(chart_frame),
+        data=dataframe_to_records(chart_frame),
     )

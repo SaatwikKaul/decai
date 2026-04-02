@@ -2,585 +2,346 @@
 
 ## Purpose
 
-This document defines how Decision Intelligence Copilot should be validated during MVP development.
+This document defines how Decision Intelligence Copilot should be validated in the current architecture phase.
 
-It follows `PRD.md`, `ARCHITECTURE.md`, `AGENTS.md`, and `PLAN.md`.
+The system is now centered on:
+- an explicit analysis workspace
+- DuckDB-backed structured analysis
+- specialist agents with bounded tool use
+- explicit handoffs
+- deterministic evidence
+- persistent multi-turn conversation
+- selective late-stage critique
+- on-demand report generation
 
-The goal is not to build a heavy testing platform. The goal is to make sure the MVP is:
-- grounded,
-- reliable,
-- demoable,
-- easy to iterate on,
-- and honest about what does and does not work.
+The test plan should validate that architecture directly.
 
 ---
 
 ## Testing Philosophy
 
-### 1. Keep Testing Lightweight
-Use the smallest practical test stack for a local-first Streamlit app.
+### 1. Keep Testing Practical
+Use a lightweight test stack for a local-first Streamlit application.
 
 Prefer:
-- `pytest` for automated tests,
-- import and compile checks,
-- local smoke tests,
-- focused manual walkthroughs.
+- `pytest`
+- import checks
+- compile checks
+- focused smoke tests
+- manual hero walkthroughs
 
-Do not introduce heavy testing infrastructure unless the MVP clearly needs it.
+Avoid building heavy test infrastructure unless the MVP clearly requires it.
 
-### 2. Test Deterministic Logic Aggressively
-The most reliable part of the system is the deterministic tool layer.
+### 2. Test The Workspace, Not Just Functions
+This project is no longer mainly about stage progression.
 
-That means the highest-value automated tests are for:
-- CSV loading,
-- schema and profile generation,
-- filtering and aggregation logic,
-- comparison logic,
-- chart data preparation,
-- evidence packaging.
+Validation should prove that:
+- the workspace is correct
+- the conversation persists coherently across turns
+- transformations are traceable
+- evidence persists
+- handoffs are logged
+- active ownership persists correctly across turns
+- the source dataset stays immutable
+- the working dataset evolves correctly
 
-### 3. Validate Workflow Behavior Visibly
-This project is not just about functions returning values.
-It is about a visible, staged workflow.
+### 3. Test Deterministic Execution Aggressively
+The tool layer remains the trust layer.
 
-Validation should confirm that the system:
-- progresses through the expected stages,
-- pauses when a branch is required,
-- resumes correctly after user selection,
-- separates findings from critic output,
-- and ends with a coherent final brief.
+High-value tests are:
+- CSV loading
+- schema/profile generation
+- DuckDB query execution
+- transformation operations
+- comparison tools
+- chart prep
+- evidence packaging
 
-### 4. Prioritize the Hero Demo Path
-The hero walkthrough is the product.
+### 4. Validate Bounded Agent Behavior
+The agents should behave more autonomously than staged flows, but still remain bounded.
 
-If tradeoffs are required, prioritize validation of:
-- one canonical demo dataset,
-- one canonical business question,
-- one meaningful branch point,
-- one convincing critic pass,
-- one strong final brief.
+Tests should confirm:
+- one active agent at a time
+- the active specialist persists across user turns until explicit handoff or task completion
+- explicit handoffs only
+- stop conditions work
+- unsupported requests fail clearly
+- no hidden loops emerge
 
-### 5. Test Structure and Grounding More Than Wording
-LLM-assisted steps should not be validated by brittle exact-text snapshots.
+### 5. Prioritize The Hero Walkthrough
+If tradeoffs are required, prioritize the canonical demo path over broad coverage.
 
+### 6. Grounding Over Wording
+Do not over-test exact wording from LLM outputs.
 Prefer validating:
-- required fields are present,
-- outputs are structurally correct,
-- outputs reference grounded evidence,
-- branch and critic sections exist when expected,
-- failure states are explicit.
-
-Avoid tests that depend on exact phrasing unless the wording itself is the feature being validated.
-
-### 6. Fail Clearly
-A passing system is not one that never errors.
-A passing system is one that handles expected failures clearly and predictably.
-
-Tests should confirm that invalid inputs and failed workflow steps:
-- stop in the correct place,
-- record useful error information,
-- do not silently produce misleading output.
+- structure
+- presence of required fields
+- references to evidence
+- correct ownership transitions
+- correct artifact generation
 
 ---
 
 ## Recommended Test Stack
 
-Use the following by default:
-- `pytest` for unit and lightweight integration tests
-- `python -m compileall .` for syntax smoke checks
-- import smoke checks for key modules
-- manual `streamlit run app.py` walkthroughs for the visible workflow
+Use by default:
+- `pytest`
+- `python -m compileall .`
+- import smoke checks
+- local app startup checks
+- manual hero-flow walkthroughs
 
-Keep this out of scope by default:
+Keep out of scope by default:
 - browser automation suites
-- performance test harnesses
-- distributed or infra test rigs
-- prompt eval platforms
+- performance/load harnesses
+- distributed-system tests
+- heavy prompt eval frameworks
 
 ---
 
 ## Test Categories
 
-## 1. Unit Tests for Deterministic Tools
+## 1. Workspace State Tests
 
 Focus:
-- data loading,
-- schema profiling,
-- dataframe operations,
-- comparison logic,
-- chart prep,
-- evidence packaging.
+- workspace initialization
+- source dataset identity
+- working dataset identity/version
+- schema/profile persistence
+- transformation history
+- query trace persistence
+- evidence persistence
+- handoff history
+- report artifact references
+- pending confirmation state
+- conversation history persistence
 
-These tests should verify deterministic outputs from known fixtures.
-
-## 2. State and Workflow Tests
-
-Focus:
-- workflow state initialization,
-- required fields in state,
-- stage sequencing,
-- pause and resume behavior,
-- error propagation.
-
-These tests should validate workflow structure, not just individual functions.
-
-## 3. Branch Selection Tests
+## 2. Source Dataset Immutability Tests
 
 Focus:
-- branch suggestion structure,
-- branch eligibility behavior,
-- branch selection persistence,
-- downstream analysis changes after selection.
+- source CSV remains unchanged
+- transformations only affect working dataset versions
+- reset or reload behavior restores the correct source state
 
-These tests should prove that branches are meaningful and not decorative.
-
-## 4. Critic and Output Tests
+## 3. Transformation Tool Tests
 
 Focus:
-- critic findings structure,
-- risk flag generation,
-- confidence note generation,
-- separation of findings from critique.
+- rename column
+- cast type
+- fill/drop nulls
+- create derived column
+- filter rows
+- working-table updates
+- transformation history logging
 
-These tests should confirm that the critic layer is visibly useful.
-
-## 5. Report Generation Tests
-
-Focus:
-- final brief section assembly,
-- markdown and HTML generation,
-- inclusion of evidence, branch decisions, caveats, and recommendation.
-
-These tests should verify structure and completeness more than prose style.
-
-## 6. End-to-End Smoke Tests
+## 4. DuckDB Tool Tests
 
 Focus:
-- one complete workflow run on the hero path,
-- key output sections present,
-- no broken stage transitions,
-- no missing artifact output.
+- loading data into DuckDB
+- SQL execution correctness
+- query trace logging
+- working-table behavior
+- result shaping
+- failure handling for invalid SQL or unsupported queries
 
-These tests can remain lightweight and local.
-
-## 7. Manual Demo Validation Checks
+## 5. Analytical Tool Tests
 
 Focus:
-- visible UI flow,
-- workflow clarity,
-- branch usability,
-- chart and table readability,
-- final brief usefulness in a live walkthrough.
+- period comparison
+- dimension comparison
+- contributor ranking
+- metric aggregation
+- chart payload preparation
+- evidence packaging
 
-These checks matter because this project is portfolio-oriented.
+## 6. Conversation And Session Continuity Tests
 
----
+Focus:
+- chat history persistence
+- one bounded runtime turn per user message
+- first-turn router assignment
+- later-turn direct specialist routing by default
+- active specialist persistence across turns
+- per-turn conversational assistant responses
+- continuity via checkpointer or persisted runtime state where applicable
 
-## MVP Test Scope
+## 7. Agent Runtime And Handoff Tests
 
-The MVP should explicitly test the following areas.
+Focus:
+- specialist ownership persistence
+- specialist-to-specialist handoff logging
+- specialist stop behavior
+- bounded sequential execution
+- max turn / max tool-call behavior
 
-## CSV Loading and Validation
+## 8. Critic Review Tests
 
-Validate:
-- readable CSV loads successfully,
-- unreadable input fails clearly,
-- empty CSV fails clearly,
-- malformed CSV fails clearly,
-- uploaded filename and path handling are preserved correctly in session state.
+Focus:
+- critic input structure
+- caveat generation
+- confidence qualification
+- bounded reconsideration behavior
+- separation between findings and critique
 
-## Schema and Profile Generation
+## 9. On-Demand Report Tests
 
-Validate:
-- row count,
-- column discovery,
-- type inference shape,
-- missingness summary,
-- likely time and measure detection where applicable,
-- obvious data-quality issue detection.
+Focus:
+- report structure
+- inclusion of evidence and critique
+- markdown/HTML output
+- local export shape
+- report generated only when explicitly requested
 
-## Question Interpretation Structure
+## 10. Destructive-Operation Guardrail Tests
 
-Validate:
-- interpreted question or objective exists,
-- analysis plan structure exists,
-- tool plan structure exists,
-- required planning fields are present,
-- unsupported questions fail clearly when current tool support is insufficient.
+Focus:
+- destructive-operation detection
+- confirmation requirement behavior
+- confirmation state logging
+- refusal path when confirmation is absent
+- approval path when confirmation is granted
 
-Do not validate exact wording unless needed.
+## 11. Manual Demo Validation
 
-## Tool Planning Structure
-
-Validate:
-- selected tools are represented in a structured format,
-- tool order is plausible,
-- tool plan maps to currently supported deterministic tools,
-- unsupported or impossible tool plans fail clearly.
-
-## Deterministic Tool Outputs
-
-Validate:
-- filters return expected row subsets,
-- aggregations return expected grouped metrics,
-- period comparisons compute expected outputs,
-- segment comparisons compute expected outputs,
-- ranking and contribution logic returns expected ordering,
-- chart prep returns the expected structural payload.
-
-## Evidence Packaging
-
-Validate:
-- evidence tables are present when expected,
-- evidence payloads preserve labels and metric context,
-- downstream reporting inputs contain the necessary references,
-- evidence packaging does not silently drop required support.
-
-## Branch Suggestion Behavior
-
-Validate:
-- branch structure contains question, options, rationale, and recommendation,
-- branch suggestions appear only when multiple meaningful next cuts exist,
-- branch suggestions are relevant to the current findings,
-- selected branches are recorded in state.
-
-## Pause and Resume Flow
-
-Validate:
-- workflow pauses at the branch wait state,
-- UI can collect a user selection,
-- workflow resumes correctly,
-- resumed analysis uses the selected branch,
-- invalid or missing resume state fails clearly.
-
-## Critic Findings Structure
-
-Validate:
-- critic findings are separate from main findings,
-- risk flags are structured,
-- confidence or caveat notes are present,
-- critic output can qualify or weaken the candidate conclusion.
-
-## Final Brief Generation
-
-Validate:
-- markdown brief generation,
-- HTML brief generation,
-- inclusion of user question,
-- inclusion of dataset context,
-- inclusion of analysis path,
-- inclusion of key findings,
-- inclusion of branch decisions,
-- inclusion of critic findings,
-- inclusion of confidence and caveats,
-- inclusion of recommendation,
-- inclusion of next actions.
-
-## Failure States and Unsupported Inputs
-
-Validate:
-- unreadable CSV,
-- empty CSV,
-- malformed CSV,
-- unsupported question,
-- unsupported schema,
-- failed analysis step,
-- failed branch resume state.
-
-Each should fail clearly, stop cleanly, and avoid fake success output.
+Focus:
+- upload and profile flow
+- chat history visibility
+- visible active agent
+- visible handoffs
+- evidence and chart readability
+- critique usefulness when invoked
+- final report quality
 
 ---
 
-## What Not to Over-Test Yet
+## MVP Validation Scope
 
-Do not add these by default in the MVP:
-- heavy browser automation
-- complex load or performance testing
-- distributed system or infrastructure testing
-- database connector testing
-- cloud deployment testing
-- queue or worker testing
-- exhaustive prompt eval frameworks
-- brittle exact-text golden tests for LLM prose
+The MVP should explicitly test the following.
 
-If a manual Streamlit walkthrough and focused `pytest` coverage can validate the milestone, prefer that.
+## CSV Loading And Validation
 
----
+Validate:
+- readable CSV loads
+- unreadable CSV fails clearly
+- empty CSV fails clearly
+- malformed CSV fails clearly
+- uploaded-file identity is preserved
 
-## Test Data Strategy
+## Workspace Initialization
 
-Use a small local fixture set.
+Validate:
+- source dataset is recorded
+- working dataset representation is created correctly
+- schema/profile are available in workspace state
+- workspace starts cleanly for a new run
+- active owner and runtime continuity can persist correctly across turns where applicable
 
-Minimum recommended fixtures:
-- one canonical retail or business demo CSV
-- one clean small CSV for deterministic tool tests
-- one empty CSV
-- one malformed CSV
-- one unsupported-schema CSV
-- one CSV with missingness or subgroup edge cases useful for critic tests
+## Conversation And Turn Flow
 
-Keep fixtures small enough to inspect manually.
+Validate:
+- the first user turn goes through the router
+- later user turns go directly to the current active specialist by default
+- each user message produces one bounded turn
+- the assistant responds conversationally each turn
+- chat history persists across reruns within the same session
 
----
+## Schema And Profile Understanding
 
-## Validation Expectations by Milestone
+Validate:
+- row and column counts
+- inferred column types
+- likely time columns
+- likely metric columns
+- likely dimensions
+- missingness summary
+- basic data-quality flags
 
-## Milestone 1: Scaffold the App and Workflow Shell
+## Transformation Behavior
 
-### Automated Checks
+Validate:
+- transformations affect working data only
+- transformation history is recorded
+- source dataset remains unchanged
+- invalid transformation requests fail clearly
 
-- import smoke checks for the new modules
-- `python -m compileall .`
-- state model construction tests
-- basic workflow stage-order test for the placeholder shell
+## DuckDB Querying
 
-### Manual Checks
+Validate:
+- SQL can run against the working dataset
+- query results are structurally correct
+- executed SQL is logged in the workspace
+- invalid SQL fails clearly
 
-- start `streamlit run app.py`
-- verify file input and question input render
-- verify placeholder workflow stages display in order
-- verify Streamlit reruns preserve in-session placeholder state
+## Specialist Tool Use
 
-### Milestone Exit Expectation
+Validate:
+- agents can use small composable tools
+- tool outputs write structured artifacts into the workspace
+- giant opaque workflow tools are not required for the main path
 
-The app starts, the workflow shell is visible, and the basic staged flow does not crash.
+## Handoffs
 
-## Milestone 2: Implement CSV Upload, Schema Profiling, and NL Question Intake
+Validate:
+- initial router assignment
+- active-owner continuity across turns
+- specialist-to-specialist handoffs
+- recorded handoff metadata:
+  - `from_agent`
+  - `to_agent`
+  - `reason`
+  - payload/context
+  - evidence references where relevant
 
-### Automated Checks
+## Bounded Runtime Behavior
 
-- CSV loading tests
-- unreadable, empty, and malformed CSV tests
-- schema/profile structure tests
-- session-state tests for uploaded file and question preservation
+Validate:
+- one active agent at a time
+- active specialist persists until explicit handoff or task completion
+- max turn logic
+- max tool-call logic where applicable
+- bounded critic behavior
+- unsupported requests fail clearly
 
-### Manual Checks
+## Critic Review
 
-- upload a valid CSV through the UI
-- verify schema and profile sections render correctly
-- verify invalid inputs show understandable errors
+Validate:
+- critic can be invoked after a reasonable answer exists
+- critique artifacts are structured
+- critique can qualify confidence or caveat the answer
+- critique may trigger at most one bounded reconsideration request
+- after that reconsideration, the system either finalizes or fails clearly
 
-### Milestone Exit Expectation
+## On-Demand Report Generation
 
-The app can ingest one CSV, profile it, accept a natural-language question, and fail clearly on bad input.
+Validate:
+- reports are not generated automatically on normal analytical turns
+- requested reports use current workspace artifacts
+- evidence and critique are represented
+- markdown/HTML artifacts are produced when expected
 
-## Milestone 3: Add Bounded Analysis Tools and the First Hero Flow
+## Guarded Transformations
 
-### Automated Checks
-
-- unit tests for filtering and aggregation tools
-- unit tests for comparison tools
-- chart prep structure tests
-- evidence packaging tests
-- structure tests for question interpretation, analysis plan, and tool plan
-
-### Manual Checks
-
-- run the hero demo question from a fresh session
-- inspect evidence tables for correctness
-- inspect chart outputs for plausibility
-- confirm the output feels grounded rather than purely generative
-
-### Milestone Exit Expectation
-
-The hero demo question produces real evidence-backed findings through deterministic tools.
-
-## Milestone 4: Implement Analytical Branching and Guided Next Cuts
-
-### Automated Checks
-
-- branch suggestion structure tests
-- branch relevance tests for the hero path
-- workflow pause-state tests
-- workflow resume-state tests
-- downstream analysis change tests after branch selection
-
-### Manual Checks
-
-- verify branch options are understandable in the UI
-- select a branch and confirm the workflow resumes
-- confirm different selections change the follow-up analysis
-
-### Milestone Exit Expectation
-
-The workflow pauses for a meaningful branch and resumes cleanly with a materially different downstream path.
-
-## Milestone 5: Add Insight Synthesis and the Critic Layer
-
-### Automated Checks
-
-- evidence-to-insight structure tests
-- critic findings structure tests
-- risk flag tests
-- confidence note tests
-- tests that confirm critic output is separate from main findings
-
-### Manual Checks
-
-- run the hero path and inspect whether critic findings are useful
-- verify the critic can qualify or weaken the candidate conclusion
-- confirm the UI clearly separates findings from critique
-
-### Milestone Exit Expectation
-
-The app produces grounded findings and a visibly valuable critic section.
-
-## Milestone 6: Build the Executive Brief Artifact
-
-### Automated Checks
-
-- report assembly tests
-- markdown brief generation tests
-- HTML brief generation tests
-- required-section presence tests
-
-### Manual Checks
-
-- inspect the final brief in the UI
-- verify artifact download works
-- verify the brief reads like a decision-ready summary rather than a raw dump
-
-### Milestone Exit Expectation
-
-The workflow ends in a coherent final brief with evidence, caveats, and recommendation.
-
-## Milestone 7: Harden the Demo Path and Finalize MVP Readiness
-
-### Automated Checks
-
-- full hero-path smoke test
-- regression checks for key failure states
-- regression checks for branch resume behavior
-- compile and import smoke checks
-
-### Manual Checks
-
-- run the entire hero demo from a fresh local session
-- verify error states for unsupported input cases
-- verify the app remains easy to explain and demo
-
-### Milestone Exit Expectation
-
-The MVP is stable enough to demo repeatedly without manual intervention or hidden setup fixes.
+Validate:
+- guarded transformations create pending confirmation state
+- approval applies the working-dataset change
+- denial preserves the current working dataset
+- the conversation remains coherent after confirmation resolution
 
 ---
 
-## Hero Demo Validation
+## Summary
 
-The canonical hero path should be validated explicitly and repeatedly.
+The test plan for this phase is centered on trust, inspectability, and boundedness.
 
-## Canonical Demo Dataset
+If the tests do not prove:
+- workspace correctness
+- conversation continuity
+- source-data immutability
+- working-version behavior
+- deterministic evidence generation
+- explicit handoffs
+- bounded agent runtime
+- critique quality
+- and on-demand report quality
 
-Use one retail or business performance CSV that includes enough structure to support the hero story, such as:
-- time period fields,
-- region,
-- product category,
-- customer segment,
-- revenue,
-- cost,
-- profit or a profit-derivable metric.
-
-## Canonical Demo Question
-
-> “Why did profit decline last quarter, what are the main drivers, and where should we investigate first?”
-
-## What Must Work in the End-to-End Walkthrough
-
-- the CSV loads successfully
-- the schema and profile summary render clearly
-- the planner produces an analysis objective and tool-backed plan
-- the tool layer generates grounded tables and charts
-- the system proposes at least one meaningful branch or next cut
-- the user can choose a branch and resume the workflow
-- the follow-up analysis reflects the selected branch
-- the critic produces useful caveats or confidence-limiting findings
-- the final brief includes evidence, branch decisions, critic review, recommendation, and next actions
-
-## What Counts as Success
-
-The demo passes if a user can run the full walkthrough locally and the result feels like:
-- a grounded analytics copilot,
-- a human-steerable investigation,
-- and a decision-ready output,
-
-not a generic CSV chatbot.
-
----
-
-## Failure-State Validation
-
-Every milestone that touches input handling, workflow control, or artifact generation should verify these failure states.
-
-## Unreadable CSV
-
-Expected behavior:
-- load fails clearly
-- error is surfaced to the user
-- no misleading downstream analysis is shown
-
-## Empty CSV
-
-Expected behavior:
-- profile step fails clearly
-- error explains that the dataset is empty or unusable
-- workflow does not proceed to fake planning or analysis
-
-## Malformed CSV
-
-Expected behavior:
-- parsing fails clearly
-- user sees a diagnosable error
-- no partial success is presented as complete
-
-## Unsupported Question
-
-Expected behavior:
-- planner or analysis-planning step indicates the question is outside current support
-- workflow stops or degrades cleanly
-- no fabricated evidence-backed answer is produced
-
-## Unsupported Schema
-
-Expected behavior:
-- system indicates the uploaded data does not support the requested analysis
-- missing required fields or unusable schema is called out clearly
-- workflow does not continue as though the dataset is adequate
-
-## Failed Analysis Step
-
-Expected behavior:
-- failing stage is identified
-- error is recorded in workflow state
-- user sees a useful failure message
-- the app does not silently skip to a final answer
-
-## Failed Branch Resume State
-
-Expected behavior:
-- invalid or missing branch selection is detected
-- workflow does not continue with an implied default unless explicitly designed
-- user is informed that the branch state is incomplete or invalid
-
----
-
-## Definition of Done for Validation
-
-A milestone should not be considered complete until:
-- the relevant automated tests pass,
-- the relevant manual checks are performed,
-- the app remains runnable,
-- the hero path is not regressed,
-- and the validation results are summarized clearly in the implementation update.
-
----
-
-## Practical Guidance for Codex
-
-When implementing a milestone:
-- add tests for deterministic code first
-- add workflow tests for any new state transition or pause/resume behavior
-- validate structure for LLM-assisted outputs instead of exact prose
-- run the manual Streamlit walkthrough for visible product changes
-- keep the test suite small, fast, and inspectable
-
-If a proposed test approach feels heavier than the product itself, it is probably too much for the MVP.
+then they are not testing the architecture that now matters.

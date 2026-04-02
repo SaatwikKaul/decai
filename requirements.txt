@@ -1,5 +1,9 @@
 streamlit>=1.43,<2
 pydantic>=2.0,<3
 pandas>=2.2,<3
-mlx-lm>=0.31,<0.32
+duckdb>=1.2,<2
+langchain>=1,<2
+langchain-openai>=1,<2
+langgraph>=1,<2
+langgraph-swarm>=0.1,<0.2
 pytest>=8.0,<9
