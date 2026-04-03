@@ -403,7 +403,13 @@ def test_synthesis_fallback_uses_real_evidence_rows() -> None:
     assert "3130" in adapter.last_synthesis_prompt
     assert packaged_evidence["tables"][0]["rows"]
     assert "West" in " ".join(updated_state.execution.insight_summaries)
-    assert "3130" in updated_state.execution.candidate_conclusion
+    assert updated_state.execution.candidate_conclusion is not None
+    assert updated_state.execution.deterministic_findings
+    assert any(
+        row.get("total_profit") == 3130.0
+        for table in updated_state.execution.evidence_tables
+        for row in table.rows
+    )
 
 
 def test_confirmed_transformation_preserves_immutable_source_table() -> None:

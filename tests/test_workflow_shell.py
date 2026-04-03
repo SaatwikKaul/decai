@@ -149,6 +149,8 @@ def test_workflow_state_defaults_are_minimal() -> None:
     assert state.runtime.handoff_history == []
     assert state.planning.task_brief is None
     assert state.execution.evidence_tables == []
+    assert state.execution.deterministic_findings == []
+    assert state.execution.critique_notes == []
     assert state.conversation.messages == []
     assert state.pending_confirmation is None
 
@@ -317,6 +319,7 @@ def test_post_package_synthesis_is_forced_for_analysis_turns() -> None:
 
     assert updated_state.execution.candidate_conclusion is not None
     assert updated_state.execution.insight_summaries
+    assert updated_state.execution.deterministic_findings
     assert updated_state.conversation.messages[-1].content != "I packaged the evidence and can continue if you want more analysis."
 
 
@@ -379,6 +382,9 @@ def test_composite_analysis_adds_bounded_decomposition_findings() -> None:
     assert "Overall, profit averages" in response
     assert "Over time, avg profit moves" in response
     assert "By group," in response
+    assert updated_state.execution.deterministic_findings
+    assert all(finding.source_result_ids for finding in updated_state.execution.deterministic_findings)
+    assert updated_state.execution.critique_notes == []
     assert "Overall summary of profit" in goals
     assert "profit over order_date" in goals
     assert "profit by region" in goals

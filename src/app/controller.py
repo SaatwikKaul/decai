@@ -394,7 +394,7 @@ class AppController:
 
         if analysis_intent and _has_sufficient_evidence_for_answer(state):
             self._supplement_analysis_evidence(state)
-            if not state.execution.candidate_conclusion:
+            if not state.execution.insight_summaries:
                 self._synthesize_workspace_findings(state)
             grounded_response = _build_grounded_analysis_response(state)
             if grounded_response is not None:
@@ -508,8 +508,9 @@ class AppController:
         deterministic_insights, deterministic_conclusion = derive_deterministic_findings(
             state.execution.query_results,
         )
-        state.execution.tool_outputs["deterministic_insights"] = deterministic_insights
-        state.execution.tool_outputs["deterministic_conclusion"] = deterministic_conclusion
+        state.execution.deterministic_findings = deterministic_insights
+        if deterministic_conclusion:
+            state.execution.candidate_conclusion = deterministic_conclusion
 
 
 def _looks_like_display_intent(message: str) -> bool:
@@ -572,9 +573,8 @@ def _build_display_response(state: WorkflowState) -> str | None:
 
 
 def _build_grounded_analysis_response(state: WorkflowState) -> str | None:
-    deterministic_insights = state.execution.tool_outputs.get("deterministic_insights", [])
-    deterministic_conclusion = state.execution.tool_outputs.get("deterministic_conclusion")
-    conclusion = deterministic_conclusion or state.execution.candidate_conclusion
+    deterministic_insights = [finding.summary for finding in state.execution.deterministic_findings]
+    conclusion = state.execution.candidate_conclusion
 
     if not conclusion:
         return None

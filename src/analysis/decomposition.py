@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from src.workflow.state import QueryResultArtifact, WorkspaceTaskBrief
+from src.workflow.state import DeterministicFinding, QueryResultArtifact, WorkspaceTaskBrief
 
 
 @dataclass(frozen=True)
@@ -117,8 +117,8 @@ def build_bounded_analysis_query_specs(
 
 def derive_deterministic_findings(
     query_results: list[QueryResultArtifact],
-) -> tuple[list[str], str | None]:
-    insights: list[str] = []
+) -> tuple[list[DeterministicFinding], str | None]:
+    findings: list[DeterministicFinding] = []
     conclusion_parts: list[str] = []
 
     for result in query_results:
@@ -134,8 +134,18 @@ def derive_deterministic_findings(
             min_value = first_row.get(f"min_{metric_name}")
             max_value = first_row.get(f"max_{metric_name}")
             row_count = first_row.get("row_count")
-            insights.append(
-                f"Overall, {metric_name} averages {_fmt(avg_value)}, ranging from {_fmt(min_value)} to {_fmt(max_value)} across {row_count} rows."
+            findings.append(
+                DeterministicFinding(
+                    finding_id=f"{result.result_id}:summary",
+                    kind="summary",
+                    title=f"Overall summary of {metric_name}",
+                    summary=(
+                        f"Overall, {metric_name} averages {_fmt(avg_value)}, ranging from "
+                        f"{_fmt(min_value)} to {_fmt(max_value)} across {row_count} rows."
+                    ),
+                    source_result_ids=[result.result_id],
+                    source_sql_goals=[result.goal] if result.goal else [],
+                )
             )
             conclusion_parts.append(
                 f"{metric_name} averages {_fmt(avg_value)} overall"
@@ -146,12 +156,33 @@ def derive_deterministic_findings(
                 continue
             start_row = result.preview_rows[0]
             end_row = result.preview_rows[-1]
-            insights.append(
-                f"Over time, avg {metric_name} moves from {_fmt(start_row.get(f'avg_{metric_name}'))} on {start_row.get('time_value')} to {_fmt(end_row.get(f'avg_{metric_name}'))} on {end_row.get('time_value')}."
+            findings.append(
+                DeterministicFinding(
+                    finding_id=f"{result.result_id}:trend",
+                    kind="trend",
+                    title=f"{metric_name} over time",
+                    summary=(
+                        f"Over time, avg {metric_name} moves from "
+                        f"{_fmt(start_row.get(f'avg_{metric_name}'))} on {start_row.get('time_value')} "
+                        f"to {_fmt(end_row.get(f'avg_{metric_name}'))} on {end_row.get('time_value')}."
+                    ),
+                    source_result_ids=[result.result_id],
+                    source_sql_goals=[result.goal] if result.goal else [],
+                )
             )
             if all((row.get("row_count") == 1 for row in result.preview_rows)):
-                insights.append(
-                    f"Each {result.columns[0].replace('_value', '')} bucket contains a single row, so the time trend is sparse and should be interpreted cautiously."
+                findings.append(
+                    DeterministicFinding(
+                        finding_id=f"{result.result_id}:caveat:sparse",
+                        kind="caveat",
+                        title=f"Sparse {metric_name} time buckets",
+                        summary=(
+                            f"Each {result.columns[0].replace('_value', '')} bucket contains a single row, "
+                            "so the time trend is sparse and should be interpreted cautiously."
+                        ),
+                        source_result_ids=[result.result_id],
+                        source_sql_goals=[result.goal] if result.goal else [],
+                    )
                 )
         elif " by " in lower_goal and "group_value" in result.columns:
             metric_name = _extract_metric_name_from_columns(result.columns, prefix="avg_")
@@ -159,8 +190,19 @@ def derive_deterministic_findings(
                 continue
             top_row = result.preview_rows[0]
             bottom_row = result.preview_rows[-1]
-            insights.append(
-                f"By group, {top_row.get('group_value')} has the highest avg {metric_name} at {_fmt(top_row.get(f'avg_{metric_name}'))}, while {bottom_row.get('group_value')} is lowest at {_fmt(bottom_row.get(f'avg_{metric_name}'))}."
+            findings.append(
+                DeterministicFinding(
+                    finding_id=f"{result.result_id}:comparison",
+                    kind="comparison",
+                    title=f"{metric_name} by group",
+                    summary=(
+                        f"By group, {top_row.get('group_value')} has the highest avg {metric_name} at "
+                        f"{_fmt(top_row.get(f'avg_{metric_name}'))}, while "
+                        f"{bottom_row.get('group_value')} is lowest at {_fmt(bottom_row.get(f'avg_{metric_name}'))}."
+                    ),
+                    source_result_ids=[result.result_id],
+                    source_sql_goals=[result.goal] if result.goal else [],
+                )
             )
             conclusion_parts.append(
                 f"{top_row.get('group_value')} is highest and {bottom_row.get('group_value')} is lowest on avg {metric_name}"
@@ -169,7 +211,7 @@ def derive_deterministic_findings(
     conclusion = None
     if conclusion_parts:
         conclusion = " and ".join(conclusion_parts[:2]) + "."
-    return insights, conclusion
+    return findings, conclusion
 
 
 def _pick_primary_value_column(

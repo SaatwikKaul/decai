@@ -13,6 +13,8 @@ AgentName = Literal["router", "data_prep", "analysis", "critic", "report"]
 ChatRole = Literal["user", "assistant"]
 SQLRequestMode = Literal["analysis_read_only", "transformation"]
 SQLMateriality = Literal["safe", "guarded"]
+FindingKind = Literal["summary", "trend", "comparison", "caveat"]
+CritiqueSeverity = Literal["info", "warning", "critical"]
 
 
 class SessionInputState(BaseModel):
@@ -137,6 +139,24 @@ class QueryResultArtifact(BaseModel):
     truncated: bool = False
 
 
+class DeterministicFinding(BaseModel):
+    finding_id: str
+    kind: FindingKind
+    title: str
+    summary: str
+    source_result_ids: list[str] = Field(default_factory=list)
+    source_sql_goals: list[str] = Field(default_factory=list)
+
+
+class CritiqueNote(BaseModel):
+    note_id: str
+    severity: CritiqueSeverity = "info"
+    summary: str
+    detail: str | None = None
+    source_result_ids: list[str] = Field(default_factory=list)
+    status: Literal["planned", "active", "resolved"] = "planned"
+
+
 class ExecutionState(BaseModel):
     executed_tools: list[str] = Field(default_factory=list)
     tool_outputs: dict[str, Any] = Field(default_factory=dict)
@@ -147,6 +167,8 @@ class ExecutionState(BaseModel):
     last_query_result_id: str | None = None
     evidence_tables: list[EvidenceTable] = Field(default_factory=list)
     chart_outputs: list[ChartOutput] = Field(default_factory=list)
+    deterministic_findings: list[DeterministicFinding] = Field(default_factory=list)
+    critique_notes: list[CritiqueNote] = Field(default_factory=list)
     insight_summaries: list[str] = Field(default_factory=list)
     candidate_conclusion: str | None = None
     transformation_history: list[TransformationRecord] = Field(default_factory=list)
@@ -265,6 +287,12 @@ def get_workspace_summary(state: WorkflowState) -> dict[str, Any]:
             for record in state.execution.sql_query_history[-3:]
         ],
         "evidence_titles": [table.title for table in state.execution.evidence_tables[-3:]],
+        "deterministic_findings": [
+            finding.summary for finding in state.execution.deterministic_findings[-3:]
+        ],
+        "critique_notes": [
+            note.summary for note in state.execution.critique_notes[-3:]
+        ],
         "candidate_conclusion": state.execution.candidate_conclusion,
         "report_available": bool(state.execution.report_markdown),
         "pending_confirmation": (
@@ -306,6 +334,8 @@ def render_workspace_summary(state: WorkflowState) -> str:
         f"Recent transformations: {summary['transformation_history']}\n"
         f"Recent SQL query metadata: {summary['recent_sql_queries']}\n"
         f"Evidence titles: {summary['evidence_titles']}\n"
+        f"Deterministic findings: {summary['deterministic_findings']}\n"
+        f"Critique notes: {summary['critique_notes']}\n"
         f"Pending confirmation: {summary['pending_confirmation']}\n"
         f"Report available: {summary['report_available']}\n"
         f"Recent handoffs: {summary['recent_handoffs']}\n"
@@ -346,6 +376,10 @@ def render_prompt_workspace_summary(state: WorkflowState) -> str:
         lines.append(f"recent_sql={summary['recent_sql_queries'][-1]}")
     if summary["evidence_titles"]:
         lines.append(f"evidence={summary['evidence_titles'][-2:]}")
+    if summary["deterministic_findings"]:
+        lines.append(f"findings={summary['deterministic_findings'][-2:]}")
+    if summary["critique_notes"]:
+        lines.append(f"critique={summary['critique_notes'][-2:]}")
     if summary["errors"]:
         lines.append(f"errors={summary['errors'][-1]}")
 

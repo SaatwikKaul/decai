@@ -24,6 +24,8 @@ def generate_workspace_report(
     user_prompt = (
         f"Latest user request: {state.input.user_question}\n"
         f"Workspace summary: {get_workspace_summary(state)}\n"
+        f"Deterministic findings: {[finding.model_dump(mode='json') for finding in state.execution.deterministic_findings]}\n"
+        f"Critique notes: {[note.model_dump(mode='json') for note in state.execution.critique_notes]}\n"
         f"Insight summaries: {state.execution.insight_summaries}\n"
         f"Candidate conclusion: {state.execution.candidate_conclusion}\n"
         f"Evidence: {packaged_evidence}\n"
@@ -48,9 +50,22 @@ def generate_workspace_report(
         "## Overview\n"
         f"{state.execution.candidate_conclusion or 'The workspace contains grounded analytical artifacts.'}\n\n"
         "## Key Evidence\n"
-        + "\n".join(f"- {summary}" for summary in state.execution.insight_summaries[:5])
+        + "\n".join(
+            f"- {summary}"
+            for summary in (
+                [finding.summary for finding in state.execution.deterministic_findings]
+                + state.execution.insight_summaries
+            )[:5]
+        )
         + "\n\n## Caveats\n"
-        + "- Stay aligned with the displayed evidence artifacts and SQL trace.\n"
+        + (
+            "\n".join(
+                f"- {note.summary}"
+                for note in state.execution.critique_notes[:3]
+            )
+            if state.execution.critique_notes
+            else "- Stay aligned with the displayed evidence artifacts and SQL trace.\n"
+        )
         + "\n## Recommended Next Step\n"
         + "- Continue the conversation to refine the current query, request a transformation, or inspect another subset."
     )

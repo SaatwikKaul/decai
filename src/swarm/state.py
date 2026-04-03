@@ -7,6 +7,8 @@ from langgraph_swarm import SwarmState
 from src.workflow.state import (
     AgentActivity,
     ChartOutput,
+    CritiqueNote,
+    DeterministicFinding,
     ConversationMessage,
     EvidenceTable,
     HandoffRecord,
@@ -86,6 +88,16 @@ def _merge_workflow_state(left: WorkflowState, right: WorkflowState) -> Workflow
         merged.execution.chart_outputs,
         right.execution.chart_outputs,
         key_fn=lambda chart: chart.title,
+    )
+    merged.execution.deterministic_findings = _merge_model_list(
+        merged.execution.deterministic_findings,
+        right.execution.deterministic_findings,
+        key_fn=lambda finding: finding.finding_id,
+    )
+    merged.execution.critique_notes = _merge_model_list(
+        merged.execution.critique_notes,
+        right.execution.critique_notes,
+        key_fn=lambda note: note.note_id,
     )
     merged.execution.insight_summaries = _merge_scalar_list(
         merged.execution.insight_summaries,

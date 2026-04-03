@@ -61,7 +61,7 @@ def render_dataset_profile(controller: AppController) -> None:
             }
             for column in schema.columns
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -109,17 +109,32 @@ def render_execution_results(controller: AppController) -> None:
 
     st.subheader("Findings")
 
-    if not execution.evidence_tables and not execution.insight_summaries:
+    if (
+        not execution.evidence_tables
+        and not execution.deterministic_findings
+        and not execution.insight_summaries
+    ):
         st.info("Grounded findings will accumulate here as the conversation updates the workspace.")
         return
 
+    if execution.deterministic_findings:
+        st.write("**Deterministic Findings**")
+        for finding in execution.deterministic_findings:
+            st.write(f"- `{finding.kind}` {finding.summary}")
+
     if execution.insight_summaries:
+        st.write("**Synthesis Summaries**")
         for insight in execution.insight_summaries:
             st.write(f"- {insight}")
 
     if execution.candidate_conclusion:
         st.write("**Candidate Conclusion**")
         st.write(execution.candidate_conclusion)
+
+    if execution.critique_notes:
+        st.write("**Critique Notes**")
+        for note in execution.critique_notes:
+            st.write(f"- `{note.severity}` {note.summary}")
 
     if execution.executed_tools:
         st.caption(f"Executed tools: {', '.join(execution.executed_tools)}")
@@ -158,7 +173,7 @@ def render_evidence_and_charts(controller: AppController) -> None:
         st.write(f"**{table.title}**")
         if table.description:
             st.caption(table.description)
-        st.dataframe(pd.DataFrame(table.rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(table.rows), width="stretch", hide_index=True)
 
     if execution.chart_outputs:
         st.subheader("Charts")
