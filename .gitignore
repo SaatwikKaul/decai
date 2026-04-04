@@ -10,3 +10,10 @@ __pycache__/
 .env.*
 frontend/.next/
 frontend/node_modules/
+AGENTS.md
+ARCHITECTURE.md
+IMPLEMENT.md
+LESSONS.md
+PLAN.md
+PRD.md
+TESTS.md
