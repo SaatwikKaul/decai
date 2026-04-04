@@ -63,6 +63,7 @@ def build_data_prep_agent(
         tools=[
             create_inspect_schema_tool(),
             create_inspect_profile_tool(),
+            create_preview_active_table_rows_tool(duckdb_workspace=duckdb_workspace),
             create_build_task_brief_tool(llm_adapter=llm_adapter, callbacks=callbacks),
             create_transformation_sql_request_tool(),
             create_validate_transformation_sql_request_tool(duckdb_workspace=duckdb_workspace),
@@ -80,6 +81,9 @@ def build_data_prep_agent(
             f"{DATA_PREP_AGENT_PROMPT}\n"
             "Use the smallest prep tools needed for the current turn. "
             "Inspect schema and dataset profile when useful, then build a workspace task brief from the current dataset question. "
+            "If the user only wants to view rows or preview the current table, use `preview_active_table_rows` and keep the working dataset unchanged. "
+            "Do not route display-only requests into transformation SQL. "
+            "If the user is asking for a total, sum, count, average, comparison, ranking, or time-based summary, treat that as read-only analysis and hand off to `analysis` instead of creating a transformation request. "
             "For working-dataset changes, create a structured transformation SQL request, validate it, then apply it. "
             "Safe transformations may apply immediately. Guarded transformations must wait for user confirmation. "
             "If preparation succeeds and the next owner is clearly analytical, hand off to `analysis`. "
@@ -122,6 +126,7 @@ def build_analysis_agent(
             f"{ANALYSIS_AGENT_PROMPT}\n"
             "Inspect the active table and schema before running SQL when the table layout is unclear. "
             "For analysis, create a structured read-only SQL request, validate it, then execute it. "
+            "Aggregate questions like totals, sums, averages, counts, and comparisons belong on this analysis path. "
             "Package query results into evidence before synthesis when evidence should persist in the workspace. "
             "Generate a report only when the user explicitly asks for one. "
             "If the user is asking to materially change the working dataset, hand off to `data_prep` instead of applying the change yourself."

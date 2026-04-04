@@ -569,6 +569,20 @@ def _build_display_response(state: WorkflowState) -> str | None:
             f"Here is a preview of the latest SQL result for `{latest_result.goal or latest_result.result_id}`:\n\n"
             f"{_render_markdown_table(latest_result.columns, latest_result.preview_rows[:8])}"
         )
+
+    latest_evidence_table = next(
+        (
+            table
+            for table in reversed(state.execution.evidence_tables)
+            if table.rows and table.columns
+        ),
+        None,
+    )
+    if latest_evidence_table is not None:
+        return (
+            f"Here is a preview from `{latest_evidence_table.title}`:\n\n"
+            f"{_render_markdown_table(latest_evidence_table.columns, latest_evidence_table.rows[:8])}"
+        )
     return None
 
 

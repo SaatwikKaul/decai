@@ -133,6 +133,34 @@ class DisplayPreviewChatModel(FakeToolCallingChatModel):
         return super()._build_response(messages)
 
 
+class DataPrepPreviewChatModel(FakeToolCallingChatModel):
+    def _build_response(self, messages: list[BaseMessage]) -> AIMessage:
+        latest_human_index = max(
+            (index for index, message in enumerate(messages) if getattr(message, "type", None) == "human"),
+            default=-1,
+        )
+        current_turn_tool_messages = [
+            message for message in messages[latest_human_index + 1 :] if isinstance(message, ToolMessage)
+        ]
+        latest_human_text = ""
+        if latest_human_index != -1:
+            latest_content = messages[latest_human_index].content
+            latest_human_text = latest_content if isinstance(latest_content, str) else str(latest_content)
+        latest_human_lower = self._extract_latest_user_message(latest_human_text).lower()
+        system_text = " ".join(
+            message.content
+            for message in messages
+            if getattr(message, "type", None) == "system" and isinstance(message.content, str)
+        )
+
+        if "data prep and transformation specialist" in system_text and "few lines" in latest_human_lower:
+            if not any(message.name == "preview_active_table_rows" for message in current_turn_tool_messages):
+                return self._tool_call("preview_active_table_rows", {"rows": 5})
+            return AIMessage(content="I previewed a few rows from the current working table.")
+
+        return super()._build_response(messages)
+
+
 def _build_controller(session_state: dict[str, object] | None = None) -> AppController:
     return AppController(
         {} if session_state is None else session_state,
@@ -341,6 +369,28 @@ def test_display_turn_renders_preview_rows_inline() -> None:
     response = display_state.conversation.messages[-1].content
     assert "| order_date | region |" in response
     assert "West" in response or "Central" in response
+
+
+def test_data_prep_preview_request_does_not_trigger_transformation_flow() -> None:
+    dataset_bytes = HERO_DATASET_PATH.read_bytes()
+    controller = AppController(
+        {},
+        chat_model=DataPrepPreviewChatModel(),
+        llm_adapter=FakeJSONAdapter(),
+    )
+    controller.sync_uploaded_file(
+        FakeUploadedFile(name="hero_retail.csv", content=dataset_bytes),
+    )
+    controller.ensure_dataset_profile()
+
+    updated_state = controller.submit_user_message("Can you show me a few lines from the table?")
+
+    response = updated_state.conversation.messages[-1].content
+    assert updated_state.runtime.active_agent == "data_prep"
+    assert updated_state.pending_confirmation is None
+    assert updated_state.data_context.working_table_version == 1
+    assert "create_transformation_sql_request" not in updated_state.execution.executed_tools
+    assert "| order_date | region |" in response
 
 
 def test_analysis_validation_rewrites_time_to_likely_time_column() -> None:
