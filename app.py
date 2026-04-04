@@ -2,6 +2,8 @@ import pandas as pd
 import streamlit as st
 
 from src.app.controller import AppController
+from src.llm.chat_model import ChatModelError
+from src.workflow.state import ConversationMessage
 
 
 def render_dataset_profile(controller: AppController) -> None:
@@ -39,6 +41,13 @@ def render_dataset_profile(controller: AppController) -> None:
     summary_columns[2].write("**Categorical Columns**")
     summary_columns[2].write(", ".join(profile.categorical_columns) or "None detected")
 
+    st.write("**Workspace Tables**")
+    st.write(
+        f"Source table: `{data_context.source_table_name or 'None'}` | "
+        f"Working table: `{data_context.working_table_name or 'None'}` "
+        f"(version `{data_context.working_table_version}`)"
+    )
+
     st.write("**Column Schema**")
     st.dataframe(
         [
@@ -52,7 +61,7 @@ def render_dataset_profile(controller: AppController) -> None:
             }
             for column in schema.columns
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -68,28 +77,30 @@ def render_analysis_plan(controller: AppController) -> None:
     state = controller.get_state()
     planning = state.planning
 
-    st.subheader("Analysis Plan")
+    st.subheader("Task Brief")
 
-    if planning.question_interpretation is None:
-        st.info("Run the analysis to generate the first bounded plan.")
+    if planning.task_brief is None:
+        st.info("The current specialist can build a task brief when it needs one.")
         return
 
-    interpretation = planning.question_interpretation
-    st.write(f"**Objective:** {planning.analysis_objective or interpretation.analysis_objective}")
-    st.write(f"**Analysis Type:** `{interpretation.analysis_type}`")
-    st.write(f"**Focus Metric:** `{interpretation.focus_metric}`")
-    st.write(f"**Time Column:** `{interpretation.time_column or 'None'}`")
-    st.write(f"**Segment Columns:** `{', '.join(interpretation.segment_columns) or 'None'}`")
-
-    if planning.analysis_plan:
-        st.write("**Plan Steps**")
-        for step in planning.analysis_plan:
-            st.write(f"- {step}")
-
-    if planning.tool_plan:
-        st.write("**Deterministic Tool Plan**")
-        for tool_step in planning.tool_plan:
-            st.write(f"- `{tool_step.name}`: {tool_step.purpose}")
+    task_brief = planning.task_brief
+    st.write(f"**Objective:** {task_brief.analysis_objective}")
+    st.write(f"**Candidate Value Columns:** `{', '.join(task_brief.candidate_value_columns) or 'None'}`")
+    st.write(f"**Candidate Time Fields:** `{', '.join(task_brief.candidate_time_fields) or 'None'}`")
+    st.write(f"**Candidate Grouping Columns:** `{', '.join(task_brief.candidate_grouping_columns) or 'None'}`")
+    st.write(f"**Needs Transformation:** `{task_brief.needs_transformation}`")
+    if task_brief.transformation_goals:
+        st.write("**Transformation Goals**")
+        for goal in task_brief.transformation_goals:
+            st.write(f"- {goal}")
+    if task_brief.analysis_goals:
+        st.write("**Analysis Goals**")
+        for goal in task_brief.analysis_goals:
+            st.write(f"- {goal}")
+    if task_brief.notes:
+        st.write("**Notes**")
+        for note in task_brief.notes:
+            st.write(f"- {note}")
 
 
 def render_execution_results(controller: AppController) -> None:
@@ -98,11 +109,21 @@ def render_execution_results(controller: AppController) -> None:
 
     st.subheader("Findings")
 
-    if not execution.evidence_tables and not execution.insight_summaries:
-        st.info("Run the hero flow to generate grounded evidence and insight summaries.")
+    if (
+        not execution.evidence_tables
+        and not execution.deterministic_findings
+        and not execution.insight_summaries
+    ):
+        st.info("Grounded findings will accumulate here as the conversation updates the workspace.")
         return
 
+    if execution.deterministic_findings:
+        st.write("**Deterministic Findings**")
+        for finding in execution.deterministic_findings:
+            st.write(f"- `{finding.kind}` {finding.summary}")
+
     if execution.insight_summaries:
+        st.write("**Synthesis Summaries**")
         for insight in execution.insight_summaries:
             st.write(f"- {insight}")
 
@@ -110,8 +131,32 @@ def render_execution_results(controller: AppController) -> None:
         st.write("**Candidate Conclusion**")
         st.write(execution.candidate_conclusion)
 
+    if execution.critique_notes:
+        st.write("**Critique Notes**")
+        for note in execution.critique_notes:
+            st.write(f"- `{note.severity}` {note.summary}")
+
     if execution.executed_tools:
         st.caption(f"Executed tools: {', '.join(execution.executed_tools)}")
+
+    if execution.transformation_history:
+        st.write("**Transformation History**")
+        for record in execution.transformation_history[-5:]:
+            st.write(
+                f"- v{record.version} `{record.action}` by `{record.agent}`: "
+                f"{record.source_table_name} -> {record.target_table_name}"
+            )
+
+    if execution.sql_query_history:
+        st.write("**SQL Trace**")
+        for query in execution.sql_query_history[-5:]:
+            st.write(
+                f"- `{query.status}` on `{query.target_table or 'unknown'}` "
+                f"rows=`{query.row_count}` columns=`{query.columns}`"
+            )
+            st.code(query.sql, language="sql")
+            if query.error:
+                st.caption(query.error)
 
 
 def render_evidence_and_charts(controller: AppController) -> None:
@@ -128,7 +173,7 @@ def render_evidence_and_charts(controller: AppController) -> None:
         st.write(f"**{table.title}**")
         if table.description:
             st.caption(table.description)
-        st.dataframe(pd.DataFrame(table.rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(table.rows), width="stretch", hide_index=True)
 
     if execution.chart_outputs:
         st.subheader("Charts")
@@ -143,17 +188,60 @@ def render_evidence_and_charts(controller: AppController) -> None:
                 st.bar_chart(chart_frame.set_index(chart.x_field)[chart.y_field])
 
 
-def render_stage_list(controller: AppController) -> None:
+def render_runtime_status(controller: AppController) -> None:
+    state = controller.get_state()
+    runtime = state.runtime
+
+    st.subheader("Agent Runtime")
+    st.caption("The current specialist stays active across turns until it explicitly hands off or the conversation requests a new owner.")
+    st.write(f"Active agent: `{runtime.active_agent or 'None'}`")
+    st.write(f"Turn count: `{runtime.turn_count}` / `{runtime.max_turns}`")
+    if runtime.completion_note:
+        st.caption(runtime.completion_note)
+    if state.pending_confirmation is not None:
+        st.warning(state.pending_confirmation.prompt)
+
+    if runtime.activity_log:
+        st.write("**Activity Log**")
+        for activity in runtime.activity_log:
+            st.write(f"- `{activity.agent}` [{activity.action}] {activity.detail}")
+    else:
+        st.info("Run the analysis to create the first agent activity log.")
+
+    if runtime.handoff_history:
+        st.write("**Handoffs**")
+        for handoff in runtime.handoff_history:
+            st.write(f"- `{handoff.from_agent}` -> `{handoff.to_agent}`: {handoff.reason}")
+
+
+def render_chat_history(controller: AppController) -> None:
     state = controller.get_state()
 
-    st.subheader("Workflow Progress")
-    st.caption("Milestone 3 adds a real bounded analysis pass while keeping the workflow linear and inspectable.")
+    if not state.conversation.messages:
+        st.info("Upload a CSV to initialize the workspace, then start chatting with the active specialist.")
+        return
 
-    for stage in state.stages.values():
-        st.markdown(f"**{stage.label}**")
-        st.write(f"Status: `{stage.status}`")
-        if stage.detail:
-            st.caption(stage.detail)
+    for message in state.conversation.messages:
+        with st.chat_message(message.role):
+            if message.agent:
+                st.caption(f"Agent: `{message.agent}`")
+            st.markdown(message.content)
+
+
+def render_report(controller: AppController) -> None:
+    report_markdown = controller.get_state().execution.report_markdown
+    st.subheader("Report")
+    if not report_markdown:
+        st.info("Ask the current specialist to generate a report when you want a markdown brief.")
+        return
+
+    st.markdown(report_markdown)
+    st.download_button(
+        "Download Report",
+        data=report_markdown,
+        file_name="decision-intelligence-report.md",
+        mime="text/markdown",
+    )
 
 
 def render_state_snapshot(controller: AppController) -> None:
@@ -166,63 +254,62 @@ def render_state_snapshot(controller: AppController) -> None:
 def main() -> None:
     st.set_page_config(page_title="Decision Intelligence Copilot", layout="wide")
 
-    controller = AppController(st.session_state)
+    try:
+        controller = AppController(st.session_state)
+    except ChatModelError as exc:
+        st.title("Decision Intelligence Copilot")
+        st.error(str(exc))
+        st.info("Set `OPENAI_API_KEY` and rerun the app. You can also override the model with `DECISION_COPILOT_API_MODEL`.")
+        st.stop()
+
     state = controller.get_state()
 
     st.title("Decision Intelligence Copilot")
-    st.caption("Milestone 3: bounded analysis tools, local MLX-backed question interpretation, and grounded hero-flow findings.")
+    st.caption("Chat-first analytical workspace with persistent specialist ownership, DuckDB-backed querying, explicit handoffs, and grounded artifacts.")
 
     uploaded_file = st.file_uploader("Upload CSV", type=["csv"])
-    question_value = st.text_area(
-        "Ask a business question",
-        value=state.input.user_question,
-        height=120,
-        placeholder="Example: Why did profit decline last quarter, what are the main drivers, and where should we investigate first?",
-    )
-
-    controller.sync_inputs(uploaded_file, question_value)
+    controller.sync_uploaded_file(uploaded_file)
     controller.ensure_dataset_profile()
     state = controller.get_state()
 
     left, right = st.columns([3, 2])
 
     with left:
-        run_clicked = st.button("Run Analysis", type="primary")
-
-        if run_clicked:
-            with st.spinner(
-                "Running deterministic analysis and local model synthesis. The first local model load may take a while."
-            ):
-                controller.run_workflow_shell()
-            state = controller.get_state()
-
-        st.subheader("Session Inputs")
+        st.subheader("Conversation")
         st.write(f"Uploaded file: `{state.input.uploaded_file_name or 'None'}`")
-        st.write(f"Uploaded file size: `{state.input.uploaded_file_size or 0}` bytes")
-        st.write(f"Question: `{state.input.user_question or 'None'}`")
-        st.write(f"Local model: `{controller.get_local_model_name()}`")
+        st.write(f"Current owner: `{state.runtime.active_agent or 'router' if state.data_context.dataset_loaded else 'None'}`")
+        st.write(f"API model: `{controller.get_model_name()}`")
 
-        render_dataset_profile(controller)
-        render_stage_list(controller)
+        render_chat_history(controller)
+
+        if state.pending_confirmation is not None:
+            st.info("Reply `yes` or `no` in the chat box below to resolve the pending transformation.")
+
+        user_message = st.chat_input(
+            "Ask a question, request a transformation, refine the analysis, or ask for a report.",
+            disabled=not state.data_context.dataset_loaded,
+        )
+        if user_message:
+            with st.spinner("Running the next bounded specialist turn."):
+                controller.submit_user_message(user_message)
+            st.rerun()
 
         if state.errors:
             st.error("\n".join(state.errors))
 
     with right:
-        st.subheader("Run Summary")
+        st.subheader("Workspace")
         st.write(f"Session ID: `{state.session_id}`")
         st.write(f"Workflow status: `{state.status}`")
-        st.write(f"Current step: `{state.current_step or 'None'}`")
+        st.write(
+            f"Current owner: `{state.runtime.active_agent or state.runtime.last_completed_agent or 'None'}`"
+        )
 
+        render_runtime_status(controller)
         render_analysis_plan(controller)
+        render_dataset_profile(controller)
         render_execution_results(controller)
-
-        if state.stage_outputs:
-            st.subheader("Stage Outputs")
-            for stage_key, message in state.stage_outputs.items():
-                stage = state.stages[stage_key]
-                st.markdown(f"**{stage.label}**")
-                st.write(message)
+        render_report(controller)
 
     render_evidence_and_charts(controller)
     render_state_snapshot(controller)

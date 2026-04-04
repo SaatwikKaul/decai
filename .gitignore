@@ -6,3 +6,14 @@
 .model-cache-small/
 __pycache__/
 *.pyc
+.env
+.env.*
+frontend/.next/
+frontend/node_modules/
+AGENTS.md
+ARCHITECTURE.md
+IMPLEMENT.md
+LESSONS.md
+PLAN.md
+PRD.md
+TESTS.md

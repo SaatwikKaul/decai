@@ -1,1 +1,1 @@
-"""Future agent modules live here."""
+"""Planning and analysis agent modules."""

@@ -1,47 +1,115 @@
-# Decision Intelligence Copilot
+# Decki
 
-Local-first agentic BI MVP for one uploaded CSV at a time.
+Decki is a chat-first analytical workspace for tabular data.
 
-## Local Setup
+It lets you upload a CSV, explore the dataset conversationally, run grounded SQL analysis over a DuckDB-backed working table, apply guarded transformations, inspect evidence artifacts, and iterate inside a persistent multi-turn workspace.
 
-Create and activate a local virtual environment:
+![Decki analytical workspace](./.github/assets/decki.png)
+
+## What It Does
+
+- Upload a CSV and create a fresh analytical workspace session
+- Keep a persistent conversation with active specialist ownership across turns
+- Analyze data through validated DuckDB SQL instead of free-form LLM reasoning
+- Preserve working-table versions separately from the immutable source dataset
+- Package query results into evidence tables, inspector artifacts, and inline previews
+- Generate grounded findings, a current thesis, and structured analytical follow-ups
+
+## Why It Is Different
+
+Decki is not a generic "chat with your CSV" demo.
+
+The application is built around a workspace model:
+
+- `data_prep` handles dataset understanding and working-table changes
+- `analysis` handles read-only SQL analysis and grounded findings
+- the backend persists workspace state, query history, evidence artifacts, findings, handoffs, and conversation state
+- the frontend renders that workspace directly through a typed view-model layer
+
+The result is closer to an analytical copilot than a one-shot chatbot.
+
+## Current MVP
+
+The current MVP includes:
+
+- Next.js analytical workspace UI under [`frontend/`](./frontend)
+- Python backend API under [`src/api/`](./src/api)
+- DuckDB-backed source and working dataset model
+- Structured SQL request validation and execution
+- Read-only previews and inline table rendering
+- Evidence inspector, SQL trace, and findings rail
+- On-demand session creation from uploaded CSVs
+
+## Stack
+
+- Next.js App Router
+- TypeScript
+- shadcn/ui
+- Python
+- FastAPI
+- DuckDB
+- LangGraph / LangChain
+- OpenAI-compatible chat model API
+
+## Run Locally
+
+### 1. Backend
 
 ```bash
+cd decai
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-Install dependencies into the virtual environment:
-
-```bash
 python3 -m pip install -r requirements.txt
+export OPENAI_API_KEY=your_key_here
+uvicorn backend_api:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Optional local model configuration:
-
-- default local model: `mlx-community/Qwen2.5-3B-Instruct-4bit`
-- supported lighter fallback: `mlx-community/Qwen2.5-1.5B-Instruct-4bit`
-- override model with `DECISION_COPILOT_LOCAL_MODEL`
-- override cache path with `DECISION_COPILOT_MODEL_CACHE`
-
-Warm up the local MLX model before the first app run if you want the download to happen up front:
+Optional model configuration:
 
 ```bash
-python3 -m src.llm.local_provider --warmup
+export DECISION_COPILOT_API_MODEL=gpt-4.1-mini
+export DECISION_COPILOT_MODEL_PROVIDER=openai
+export DECISION_COPILOT_API_BASE_URL=
 ```
 
-Example fallback warmup:
+### 2. Frontend
 
 ```bash
-DECISION_COPILOT_LOCAL_MODEL=mlx-community/Qwen2.5-1.5B-Instruct-4bit python3 -m src.llm.local_provider --warmup
+cd decai/frontend
+npm install
+DECKI_BACKEND_URL=http://127.0.0.1:8000 npm run dev
 ```
 
-Run the app:
+Then open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
-```bash
-streamlit run app.py
-```
+## Suggested Demo Flow
 
-For a canonical demo dataset, use [data/hero_retail.csv](/Users/saatwik/Desktop/decai/data/hero_retail.csv) with the question:
+Use [`data/hero_retail.csv`](./data/hero_retail.csv) and try prompts like:
 
-> Why did profit decline last quarter, what are the main drivers, and where should we investigate first?
+- `What is this dataset about?`
+- `Show me 3 rows from the table`
+- `Can we create a profitability ratio column?`
+- `Analyze revenue over time`
+- `Which regions look strongest and why?`
+
+## Repository Structure
+
+- [`frontend/`](./frontend): Next.js workspace UI
+- [`src/api/`](./src/api): backend API and session orchestration
+- [`src/app/`](./src/app): controller/runtime integration
+- [`src/swarm/`](./src/swarm): specialist agents, tools, and runtime wiring
+- [`src/tools/`](./src/tools): DuckDB workspace and evidence utilities
+- [`tests/`](./tests): backend and workflow tests
+
+## Current Status
+
+This repository is currently at a strong MVP stage:
+
+- the end-to-end analytical workspace works
+- backend and frontend are integrated
+- grounded query/evidence/finding loops are in place
+- the main remaining work is product polish, stronger critique/trust behavior, and persistence hardening
+
+## Notes
+
+Internal planning and architecture markdown files used to develop the MVP are intentionally kept out of the public repository state. The public repo is meant to stay focused on the runnable product, setup, and code.
